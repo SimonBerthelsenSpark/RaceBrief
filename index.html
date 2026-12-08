@@ -139,7 +139,8 @@ textarea:focus,input:focus,select:focus{border-color:var(--ink);background:#fff}
 .bib{flex:none;width:52px;height:44px;background:#fff;border:2px solid var(--ink);border-radius:6px;display:grid;place-items:center;font-family:var(--cond);font-weight:800;font-size:24px;position:relative;line-height:1}
 .bib:before,.bib:after{content:"";position:absolute;top:4px;width:5px;height:5px;border-radius:50%;background:#bbb}
 .bib:before{left:4px}.bib:after{right:4px}
-.bibgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bibgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ridercard{padding:12px;gap:10px}.ridercard .bib{width:42px;height:36px;font-size:20px}.ridercard>div:last-child{min-width:0;overflow-wrap:break-word}.ridercard b{font-size:14.5px}
 .ridercard{background:#fff;border:0;border-radius:var(--r);box-shadow:var(--shadow);padding:14px;text-align:left;display:flex;gap:12px;align-items:center}
 .ridercard b{display:block;font-size:15px;line-height:1.2}
 .ridercard small{color:var(--muted);font-size:12px}
@@ -360,7 +361,7 @@ function elevSvg(r, h=76){
 function topbar(){
   const s = sess.get(); let pill = '';
   if(s.role==='rytter' && rider(s.riderId)){ const r=rider(s.riderId); pill = `#${r.bib} ${esc(r.name.split(' ')[0])}` }
-  else if(s.role==='kaptajn') pill = 'Holdkaptajn';
+  else if(s.role==='kaptajn') pill = 'DS';
   return `<header class="top"><div class="wrap">
     <a class="logo" href="#/">${I.logo}Race<b>Brief</b></a><div class="sp"></div>
     <span class="savedot" title="Gem-status"></span>
@@ -394,14 +395,14 @@ function vHome(){
   <div class="wrap">
     <div class="roles">
       <button class="rolecard r" data-act="role" data-role="rytter"><span class="go">›</span><div class="ico">${I.bike}</div><h3>Rytter</h3><p>Se holdets plan, sæt dit fokus og reflektér efter løbet</p></button>
-      <button class="rolecard c" data-act="role" data-role="kaptajn"><span class="go">›</span><div class="ico">${I.flag}</div><h3>Holdkaptajn</h3><p>Lav oplægget, fordel opgaver og saml evalueringen</p></button>
+      <button class="rolecard c" data-act="role" data-role="kaptajn"><span class="go">›</span><div class="ico">${I.flag}</div><h3>DS</h3><p>Sportsdirektør – lav oplægget, fordel opgaver og saml evalueringen</p></button>
     </div>
     ${n ? `<div class="sec"><div class="sech"><h2>Næste løb</h2>${countdown(n)}</div>
       <div class="callout"><div class="kicker">${fmt(n.date,{weekday:'long',day:'numeric',month:'long'})}</div><h3>${esc(n.name)}</h3>
       <div class="small" style="color:#b9bdc8">${esc(n.location||'')}${n.distance?` · ${esc(n.distance)} km`:''}</div>${elevSvg(n,56)}</div></div>`
       : (S.races.length ? '' : `<div class="sec">${emptyData()}</div>`)}
     <div class="sec"><div class="sech"><h2>Sådan virker det</h2></div>
-      <div class="card small"><b>1 · Før løbet</b> – holdkaptajnen udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. Kaptajnen ser læringerne samlet.</div></div>
+      <div class="card small"><b>1 · Før løbet</b> – DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet.</div></div>
   </div>${foot()}`;
 }
 
@@ -459,7 +460,7 @@ function briefView(r, rid){
   return `
   ${r.info?`<div class="card small"><b>Om løbet</b><div style="margin-top:4px">${nl(r.info)}</div></div>`:''}
   <div class="card"><div class="kicker" style="color:var(--red)">A · Holdets oplæg & taktik</div>
-    <label class="lbl">Holdets mål i dag</label>${b.goal?`<div class="quote">${nl(b.goal)}</div>`:'<p class="empty">Holdkaptajnen har ikke skrevet målet endnu.</p>'}
+    <label class="lbl">Holdets mål i dag</label>${b.goal?`<div class="quote">${nl(b.goal)}</div>`:'<p class="empty">DS har ikke skrevet målet endnu.</p>'}
     <label class="lbl">Roller & bundne opgaver</label>
     ${myTask?`<div class="mytask"><small>Din opgave</small>🎯 ${esc(myTask.task)}${myTask.note?` – ${esc(myTask.note)}`:''}</div>`:''}
     ${b.freeRace ? '<p>🎲 <b>Ingen bundne opgaver</b> – alle kører frit / på chancen.</p>' :
@@ -483,7 +484,7 @@ function vRiderRace(rid, raceId, q){
   const checks = e.checklist||[];
   const D = `entries|${eid}`;
   const foer = `${briefView(r,rid)}
-    <div class="card"><div class="kicker" style="color:var(--red)">B · Mit eget fokus</div><p class="hint" style="margin-top:6px">Kun dig (og holdkaptajnen) ser det. Ét konkret fokuspunkt slår fem gode intentioner.</p>
+    <div class="card"><div class="kicker" style="color:var(--red)">B · Mit eget fokus</div><p class="hint" style="margin-top:6px">Kun dig (og DS) ser det. Ét konkret fokuspunkt slår fem gode intentioner.</p>
       <textarea data-doc="${D}" data-f="focus" placeholder="Skriv dit personlige mål her…">${esc(e.focus)}</textarea>
       <div class="chips" style="margin-top:10px">${FOCUS_SUGGEST.map(s=>`<button class="chip add" data-act="appendfocus" data-doc="${D}" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>
     </div>
@@ -496,7 +497,7 @@ function vRiderRace(rid, raceId, q){
   const efter = `
     <div class="card"><div class="kicker" style="color:var(--red)">A · Holdets evaluering</div>
       <div class="stat" style="margin-top:10px"><div><b>${esc(b.teamResult||'–')}</b><span>Holdets bedste</span></div><div><b>${esc(e.placement||'–')}</b><span>Min placering</span></div><div><b style="color:${fp==='Ja'?'var(--green)':fp==='Nej'?'var(--red)':'inherit'}">${esc(fp||'–')}</b><span>Holdt planen?</span></div></div>
-      ${b.evalNotes?`<label class="lbl">Kaptajnens opsamling</label><div class="quote">${nl(b.evalNotes)}</div>`:''}
+      ${b.evalNotes?`<label class="lbl">Opsamling fra DS</label><div class="quote">${nl(b.evalNotes)}</div>`:''}
       <label class="lbl">Min placering</label><input type="text" inputmode="numeric" data-doc="${D}" data-f="placement" value="${esc(e.placement)}" placeholder="fx 14 eller DNF">
     </div>
     <div class="card"><div class="kicker" style="color:var(--red)">B · Min egen refleksion</div>
@@ -531,7 +532,7 @@ function vCaptainHome(){
   const n = up[0];
   const trend = past.slice().reverse().map(r=>({r, v:avg(S.riders.map(x=>Number(entry(r.id,x.id).scoreCoop)||NaN))})).filter(x=>x.v);
   return `${topbar()}<div class="wrap"><div class="sec">
-    <div class="kicker" style="color:var(--red)">Holdkaptajn</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0 0 14px;font-size:32px;line-height:1">Holdets løb</h2>
+    <div class="kicker" style="color:var(--red)">DS</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0 0 14px;font-size:32px;line-height:1">Holdets løb</h2>
     ${n?`<a href="#/kaptajn/${n.id}" style="text-decoration:none"><div class="callout"><div class="row"><div class="kicker grow">Næste løb</div>${countdown(n)}</div><h3>${esc(n.name)}</h3><div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${briefStatus(n)}</div>${elevSvg(n,50)}</div></a>`:''}
     <div class="row" style="gap:8px"><button class="btn red grow" data-act="newrace">+ Nyt løb</button><a class="btn ghost" href="#/admin">${I.gear} Admin</a></div>
   </div>
@@ -631,7 +632,7 @@ function vAdmin(){
       ${mode==='local'?`<p class="small" style="margin:10px 0 0">Fejl: <code>${esc(storeErr)}</code><br>Tjek at Firestore-databasen er oprettet i Firebase-konsollen, og at reglerne fra <code>firestore.rules</code> er publiceret. Genindlæs derefter siden.</p>`:''}
       <div class="stat" style="grid-template-columns:repeat(4,1fr);margin-top:12px">${Object.entries(cnt).map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
     </div>
-    <div class="card"><h3>🚴 Generér demodata</h3><p class="small muted">Opretter 8 fiktive ryttere, sæson 2026 (DM i Herning + Kvickly Odder Løb) med udfyldte evalueringer og sæson 2027 med kendte danske juniorløb. Eksisterende demodata overskrives.</p><button class="btn red block" data-act="demo">Generér demodata</button></div>
+    <div class="card"><h3>🚴 Generér demodata</h3><p class="small muted">Opretter holdets 9 ryttere, sæson 2026 (DM i Herning + Kvickly Odder Løb) med udfyldte evalueringer og sæson 2027 med kendte danske juniorløb. Gammel demodata ryddes først – dine egne løb og ryttere bliver.</p><button class="btn red block" data-act="demo">Generér demodata</button></div>
     <div class="card"><h3>➕ Tilføj rytter</h3><div class="row" style="gap:8px;margin-top:8px"><input type="number" id="nbib" placeholder="Nr." style="width:80px"><input type="text" id="nname" placeholder="Navn" class="grow"></div><input type="text" id="ntype" placeholder="Type – fx Sprinter" style="margin-top:8px"><button class="btn block" style="margin-top:10px" data-act="addrider">Tilføj</button></div>
     <div class="card"><h3>🗑️ Slet alt data</h3><p class="small muted">Sletter alle løb, ryttere, oplæg og besvarelser. Kan ikke fortrydes.</p><button class="btn ghost block" style="color:var(--red);border-color:#f3c3c0" data-act="wipe">Slet alt data</button></div>
     <div class="card"><h3>↺ Nulstil min rolle</h3><p class="small muted">Glemmer hvilken rolle/rytter denne browser har valgt.</p><button class="btn ghost block" data-act="resetrole">Nulstil</button></div>
@@ -641,8 +642,9 @@ function vAdmin(){
 /* ===================== Demo data ===================== */
 function demoOps(){
   const riders = [
-    ['r-magnus',11,'Magnus Holt','Sprinter'],['r-oliver',12,'Oliver Dahl Riis','Rouleur'],['r-frederik',13,'Frederik Bach','Klatrer'],['r-noah',14,'Noah Kjær','Enkeltstartsrytter'],
-    ['r-emil',15,'Emil Lund Sørensen','Allrounder'],['r-august',16,'August Winther','Lead-out'],['r-viktor',17,'Viktor Brandt','Udbrudsrytter'],['r-lucas',18,'Lucas Møller','Puncheur']
+    ['r-holger',11,'Holger Errebo','Rouleur'],['r-jens',12,'Jens Christian Schmidt','Sprinter'],['r-christian',13,'Christian Andersen','Lead-out'],
+    ['r-mads',14,'Mads Eskelund','Klatrer'],['r-hjalte',15,'Hjalte Kryger','Udbrudsrytter'],['r-nikolaj',16,'Nikolaj Solsbæk','Allrounder'],
+    ['r-charlie',17,'Charlie Warming','Enkeltstart'],['r-mathias',18,'Mathias Hellegaard Christensen','Puncheur'],['r-lucas',19,'Lucas Hedensted','Hjælperytter']
   ].map(([id,bib,name,type])=>({id,bib,name,type,demo:true}));
   const est = 'Forventet dato – tjek DCU’s løbskalender';
   const races = [
@@ -659,15 +661,15 @@ function demoOps(){
   ].map(r=>({...r,demo:true}));
 
   const briefs = {
-    'dm-tt-2026':{goal:'Alle kører deres egen bedste tid – og Noah går efter top 10.',freeRace:true,keySituations:[{km:'2',type:'Teknisk sving',text:'90-graders sving ud af byen – brems før, ikke i svinget'},{km:'12',type:'Sidevind',text:'Åben strækning med sidevind – lav position, hold watt'},{km:'',type:'Finale',text:'Sidste 2 km let op – gem 5% til her'}],planInitiative:'Start kontrolleret – første 3 min under tærskel.',planWait:'',planFinale:'Tøm tanken fra 2 km-skiltet.',teamResult:'9. plads',followedPlan:'Ja',evalNotes:'Flot disciplineret pacing. Noah tæt på top 10-målet. Flere åbnede for hårdt de første 2 km – det arbejder vi med på bane.'},
-    'dm-rr-2026':{goal:'Én i top 15 og aktiv i løbet – vi skal ses i udbruddene.',roles:[{riderId:'r-viktor',task:'Gå med i udbrud',note:'første 40 km'},{riderId:'r-august',task:'Lead-out',note:'for Magnus'},{riderId:'r-oliver',task:'Positionering før nøglepunkt',note:'før hver gentagelse af bakken'},{riderId:'r-magnus',task:'Køre finale'}],keySituations:[{km:'',type:'Bakke',text:'Bakken på omgangen – placér dig i top 20 inden foden'},{km:'',type:'Smal vej',text:'Indsnævring efter rundkørslen – feltet strækkes'},{km:'',type:'Fødezone',text:'Efter målstregen – vær klar med musette'},{km:'',type:'Finale',text:'Sidste omgang: toget samles inden 3 km'}],planInitiative:'Viktor går med i alle tidlige udbrudsforsøg indtil vi er repræsenteret.',planWait:'Ingen jagt på udbrud før sidste 3 omgange – lad de store hold arbejde.',planFinale:'August trækker Magnus op til 400 m. Lucas er plan B hvis det bliver hårdt.',teamResult:'12. plads',followedPlan:'Delvist',evalNotes:'Viktor var med i udbruddet i 35 km – præcis som planlagt. Vi mistede positionen før sidste gang op ad bakken, så leadout’et blev aldrig samlet. Positionering er næste sæsons fokus.'},
-    'odder-2026':{goal:'Vind vores hjemmeløb – kør offensivt fra start.',roles:[{riderId:'r-frederik',task:'Køre finale',note:'angreb på sidste stigning'},{riderId:'r-lucas',task:'Køre finale',note:'plan B ved spurt'},{riderId:'r-emil',task:'Dække udbrud'},{riderId:'r-oliver',task:'Hente dunke'}],keySituations:[{km:'',type:'Bakke',text:'Stigningen ud af byen – her deles feltet'},{km:'',type:'Sidevind',text:'Kystvejen – vind fra vest'},{km:'',type:'Finale',text:'Sidste stigning 2 km fra mål'}],planInitiative:'Hårdt tempo fra start på stigningen – vi gør løbet svært.',planWait:'Emil dækker – vi lukker ikke selv huller til små udbrud.',planFinale:'Frederik angriber på sidste stigning, Lucas sidder på hjul og spurter hvis det samles.',teamResult:'2. plads',followedPlan:'Ja',evalNotes:'Frederiks angreb sad lige i skabet – slået i spurten af en på hjul. Holdet kørte samlet og modigt. Stolt af den indsats på hjemmebane!'},
-    'meldgaard-2027':{goal:'Sæsonstart: alle kører i front, vi lærer at kommunikere og Magnus får en spurtchance.',roles:[{riderId:'r-august',task:'Lead-out',note:'Magnus på hjul fra 1 km'},{riderId:'r-viktor',task:'Gå med i udbrud'},{riderId:'r-oliver',task:'Positionering før nøglepunkt',note:'før sidevind'},{riderId:'r-emil',task:'Dække udbrud'}],keySituations:[{km:'25',type:'Sidevind',text:'Åbent land – vær i top 20 før svinget mod vest'},{km:'60',type:'Fødezone',text:'Spis og drik – også selvom du ikke er sulten'},{km:'85',type:'Smal vej',text:'Ind mod finalen – positionér dig før'},{km:'98',type:'Finale',text:'Sidste sving 600 m før mål'}],planInitiative:'Vi er aktive i sidevinden ved km 25 – Oliver og Emil sørger for at vi er foran.',planWait:'Ingen jagt før km 80 – lad udbruddet gå hvis Viktor er med.',planFinale:'Toget samles ved 3 km: Oliver → Emil → August → Magnus. Lucas fri rolle.'},
+    'dm-tt-2026':{goal:'Alle kører deres egen bedste tid – og Charlie går efter top 10.',freeRace:true,keySituations:[{km:'2',type:'Teknisk sving',text:'90-graders sving ud af byen – brems før, ikke i svinget'},{km:'12',type:'Sidevind',text:'Åben strækning med sidevind – lav position, hold watt'},{km:'',type:'Finale',text:'Sidste 2 km let op – gem 5% til her'}],planInitiative:'Start kontrolleret – første 3 min under tærskel.',planWait:'',planFinale:'Tøm tanken fra 2 km-skiltet.',teamResult:'9. plads',followedPlan:'Ja',evalNotes:'Flot disciplineret pacing. Charlie tæt på top 10-målet. Flere åbnede for hårdt de første 2 km – det arbejder vi med på bane.'},
+    'dm-rr-2026':{goal:'Én i top 15 og aktiv i løbet – vi skal ses i udbruddene.',roles:[{riderId:'r-hjalte',task:'Gå med i udbrud',note:'første 40 km'},{riderId:'r-christian',task:'Lead-out',note:'for Jens Christian'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før hver gentagelse af bakken'},{riderId:'r-jens',task:'Køre finale'}],keySituations:[{km:'',type:'Bakke',text:'Bakken på omgangen – placér dig i top 20 inden foden'},{km:'',type:'Smal vej',text:'Indsnævring efter rundkørslen – feltet strækkes'},{km:'',type:'Fødezone',text:'Efter målstregen – vær klar med musette'},{km:'',type:'Finale',text:'Sidste omgang: toget samles inden 3 km'}],planInitiative:'Hjalte går med i alle tidlige udbrudsforsøg indtil vi er repræsenteret.',planWait:'Ingen jagt på udbrud før sidste 3 omgange – lad de store hold arbejde.',planFinale:'Christian trækker Jens Christian op til 400 m. Mathias er plan B hvis det bliver hårdt.',teamResult:'12. plads',followedPlan:'Delvist',evalNotes:'Hjalte var med i udbruddet i 35 km – præcis som planlagt. Vi mistede positionen før sidste gang op ad bakken, så leadout’et blev aldrig samlet. Positionering er næste sæsons fokus.'},
+    'odder-2026':{goal:'Vind vores hjemmeløb – kør offensivt fra start.',roles:[{riderId:'r-mads',task:'Køre finale',note:'angreb på sidste stigning'},{riderId:'r-mathias',task:'Køre finale',note:'plan B ved spurt'},{riderId:'r-nikolaj',task:'Dække udbrud'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'',type:'Bakke',text:'Stigningen ud af byen – her deles feltet'},{km:'',type:'Sidevind',text:'Kystvejen – vind fra vest'},{km:'',type:'Finale',text:'Sidste stigning 2 km fra mål'}],planInitiative:'Hårdt tempo fra start på stigningen – vi gør løbet svært.',planWait:'Nikolaj dækker – vi lukker ikke selv huller til små udbrud.',planFinale:'Mads angriber på sidste stigning, Mathias sidder på hjul og spurter hvis det samles.',teamResult:'2. plads',followedPlan:'Ja',evalNotes:'Mads’ angreb sad lige i skabet – slået i spurten af en på hjul. Holdet kørte samlet og modigt. Stolt af den indsats på hjemmebane!'},
+    'meldgaard-2027':{goal:'Sæsonstart: alle kører i front, vi lærer at kommunikere og Jens Christian får en spurtchance.',roles:[{riderId:'r-christian',task:'Lead-out',note:'Jens Christian på hjul fra 1 km'},{riderId:'r-hjalte',task:'Gå med i udbrud'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før sidevind'},{riderId:'r-nikolaj',task:'Dække udbrud'}],keySituations:[{km:'25',type:'Sidevind',text:'Åbent land – vær i top 20 før svinget mod vest'},{km:'60',type:'Fødezone',text:'Spis og drik – også selvom du ikke er sulten'},{km:'85',type:'Smal vej',text:'Ind mod finalen – positionér dig før'},{km:'98',type:'Finale',text:'Sidste sving 600 m før mål'}],planInitiative:'Vi er aktive i sidevinden ved km 25 – Holger og Nikolaj sørger for at vi er foran.',planWait:'Ingen jagt før km 80 – lad udbruddet gå hvis Hjalte er med.',planFinale:'Toget samles ved 3 km: Holger → Nikolaj → Christian → Jens Christian. Mathias fri rolle.'},
     'ordrup-2027':{goal:'Top 10 med mindst én rytter – og vi lærer ruten til næste år.'}
   };
   const pool = {
-    focus:['Sidde i top 20 før alle nøglepunkter','Spise hver 20. minut – også når det går stærkt','Være rolig i feltet og spare kræfter til finalen','Kommunikere mere med August i finalen','Holde jævnt tempo – ikke åbne for hårdt','Turde gå med når udbruddet går','Hjælpe holdet med dunke og vind tidligt i løbet','Ramme mine watt-zoner på bakkerne'],
-    r1:['Jeg holdt positionen da det gik stærkest – og hjalp August op i finalen.','Mit arbejde tidligt gav holdet ro – jeg var der da det gjaldt.','Jeg turde gå med i udbruddet og holdt det kørende i lang tid.','Jeg kørte en jævn tid og ramte mine zoner næsten hele vejen.','Jeg spiste og drak efter planen – havde energi til sidst.','God kommunikation med holdkammeraterne i finalen.'],
+    focus:['Sidde i top 20 før alle nøglepunkter','Spise hver 20. minut – også når det går stærkt','Være rolig i feltet og spare kræfter til finalen','Kommunikere mere med Christian i finalen','Holde jævnt tempo – ikke åbne for hårdt','Turde gå med når udbruddet går','Hjælpe holdet med dunke og vind tidligt i løbet','Ramme mine watt-zoner på bakkerne'],
+    r1:['Jeg holdt positionen da det gik stærkest – og hjalp Christian op i finalen.','Mit arbejde tidligt gav holdet ro – jeg var der da det gjaldt.','Jeg turde gå med i udbruddet og holdt det kørende i lang tid.','Jeg kørte en jævn tid og ramte mine zoner næsten hele vejen.','Jeg spiste og drak efter planen – havde energi til sidst.','God kommunikation med holdkammeraterne i finalen.'],
     r2:['Jeg mistede positionen før sidste sving – skulle have flyttet mig 2 km tidligere.','Jeg brugte for mange kræfter på at lukke et hul, der ikke var vigtigt.','Jeg åbnede for hårdt og betalte for det til sidst.','Jeg skulle have sagt fra højt i stedet for at følge et angreb alene.','Jeg glemte at spise i den hektiske periode midt i løbet.'],
     r3:['Positionering vinder løb – vær foran FØR det bliver hårdt.','Tro på planen også når det ser kaotisk ud.','Sig det højt i feltet – holdkammeraterne kan ikke læse tanker.','Pacing: de første 3 minutter afgør de sidste 3.','Spise efter uret, ikke efter følelsen.','Brug holdet – vi er stærkere samlet.']
   };
@@ -675,7 +677,7 @@ function demoOps(){
   riders.forEach(r=>ops.push({c:'riders',id:r.id,data:r}));
   races.forEach(r=>ops.push({c:'races',id:r.id,data:r}));
   Object.entries(briefs).forEach(([id,b])=>ops.push({c:'briefs',id,data:{raceId:id,...b,demo:true}}));
-  const placements = {'dm-tt-2026':[18,25,31,9,22,40,35,27],'dm-rr-2026':[12,48,'DNF',33,29,41,57,19],'odder-2026':[6,22,2,14,9,17,28,5]};
+  const placements = {'dm-tt-2026':[25,31,38,22,40,27,9,18,44],'dm-rr-2026':[48,12,41,'DNF',57,29,33,19,62],'odder-2026':[22,6,17,2,28,9,14,5,31]};
   ['dm-tt-2026','dm-rr-2026','odder-2026'].forEach((rid,ri)=>{
     riders.forEach((x,i)=>{
       const R = rng(hashStr(rid+x.id)); let k=0; const pick = a => a[(i*3+ri*2+(k++)) % a.length];
@@ -685,7 +687,7 @@ function demoOps(){
       ops.push({c:'entries',id:`${rid}__${x.id}`,data:base});
     });
   });
-  ['r-magnus','r-august','r-oliver'].forEach((id,i)=>ops.push({c:'entries',id:`meldgaard-2027__${id}`,data:{raceId:'meldgaard-2027',riderId:id,focus:pool.focus[[3,6,0][i]],checklist:CHECK.slice(0,3+i*2).map(c=>c[0]),demo:true}}));
+  ['r-jens','r-christian','r-holger','r-lucas'].forEach((id,i)=>ops.push({c:'entries',id:`meldgaard-2027__${id}`,data:{raceId:'meldgaard-2027',riderId:id,focus:pool.focus[[3,6,0,2][i]],checklist:CHECK.slice(0,3+i*2).map(c=>c[0]),demo:true}}));
   return ops;
 }
 
@@ -764,7 +766,7 @@ document.addEventListener('click', async e=>{
     case 'delrace': { if(!await confirmBox('Slet løb?','Løbet, oplægget og rytternes besvarelser slettes.','Slet')) break;
       const ops=[{type:'del',c:'races',id},{type:'del',c:'briefs',id},...Object.keys(S.entries).filter(k=>k.startsWith(id+'__')).map(k=>({type:'del',c:'entries',id:k}))];
       await store.bulk(ops); toast('Løb slettet'); location.hash='#/kaptajn'; break }
-    case 'demo': { b.disabled=true; b.textContent='Ruller…'; try{ await store.bulk(demoOps()); ui.tab={}; toast('🚴 Demodata klar!'); await render(true) }catch(err){ toast('Fejl: '+err.message); b.disabled=false; b.textContent='Generér demodata' } break }
+    case 'demo': { b.disabled=true; b.textContent='Ruller…'; try{ await loadAll(); const old=[...S.races.filter(x=>x.demo).map(x=>({type:'del',c:'races',id:x.id})),...S.riders.filter(x=>x.demo).map(x=>({type:'del',c:'riders',id:x.id})),...Object.values(S.briefs).filter(x=>x.demo).map(x=>({type:'del',c:'briefs',id:x.id})),...Object.values(S.entries).filter(x=>x.demo).map(x=>({type:'del',c:'entries',id:x.id}))]; if(old.length) await store.bulk(old); sess.set({riderId:null}); await store.bulk(demoOps()); ui.tab={}; toast('🚴 Demodata klar!'); await render(true) }catch(err){ toast('Fejl: '+err.message); b.disabled=false; b.textContent='Generér demodata' } break }
     case 'wipe': { if(!await confirmBox('Slet alt data?','Alle løb, ryttere, oplæg og besvarelser slettes permanent.','Slet alt')) break;
       b.disabled=true; await loadAll();
       const ops=[...S.races.map(x=>({type:'del',c:'races',id:x.id})),...S.riders.map(x=>({type:'del',c:'riders',id:x.id})),...Object.keys(S.briefs).map(k=>({type:'del',c:'briefs',id:k})),...Object.keys(S.entries).map(k=>({type:'del',c:'entries',id:k}))];

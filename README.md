@@ -18,5 +18,5 @@ Hvis Firestore ikke svarer (database ikke oprettet / regler ikke publiceret), k�
 
 ## Bemærk
 - Løbsdatoer for 2027 er *forventede* og markeret i appen – tjek DCU's løbskalender.
-- Rytterne i demodata er fiktive.
+- Demodata bruger holdets rigtige navne, men placeringer, refleksioner og scores er opdigtede.
 - Reglerne er åbne (demo). Tilføj login før rigtige ryttere bruger den.
