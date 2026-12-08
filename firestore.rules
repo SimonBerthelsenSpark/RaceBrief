@@ -1,0 +1,10 @@
+rules_version = '2';
+// DEMO-regler: alle kan læse og skrive de fire samlinger RaceBrief bruger.
+// Fint til en demo – før rigtig brug bør der på login (fx Firebase Auth) og strammes op.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{col}/{docId} {
+      allow read, write: if col in ['races', 'riders', 'briefs', 'entries'];
+    }
+  }
+}
