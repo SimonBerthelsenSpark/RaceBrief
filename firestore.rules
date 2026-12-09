@@ -9,6 +9,8 @@ rules_version = '2';
 //  teams/{teamId}/entries         Rytterens svar: kun rytteren selv og DS
 //  teams/{teamId}/codes/{riderId} Personlig login-kode pr. rytter – kun DS
 //  teams/{teamId}/members/{uid}   Enhed logget ind som rytter (via personligt link)
+//  users/{uid}                    Sidst set / login pr. bruger (til admin)
+//  logs/{id}                      Aktivitetslog – alle må skrive egne hændelser, kun admin læser
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -33,15 +35,32 @@ service cloud.firestore {
       allow write: if false; // kun via Firebase-konsollen
     }
 
+    // ---------- Brugere (tilstedeværelse) ----------
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid);
+    }
+
+    // ---------- Aktivitetslog ----------
+    match /logs/{id} {
+      allow create: if isAdmin()
+                    || (signedIn() && request.resource.data.uid == request.auth.uid
+                        && request.resource.data.ts is number
+                        && request.resource.data.ts > request.time.toMillis() - 300000
+                        && request.resource.data.ts < request.time.toMillis() + 300000);
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
     // ---------- Hold ----------
     match /teams/{t} {
       allow read: if t == 'demo'
                   || isAdmin()
                   || (isPassword() && request.auth.uid in resource.data.dsUids)
                   || isMember(t);
-      allow create: if (t == 'demo' && isAdmin())
+      allow create: if isAdmin()
                     || (t != 'demo' && isPassword() && request.resource.data.dsUids == [request.auth.uid]);
-      allow update: if (t == 'demo' && isAdmin())
+      allow update: if isAdmin()
                     || (t != 'demo' && isPassword()
                         && request.auth.uid in resource.data.dsUids
                         && request.auth.uid in request.resource.data.dsUids);
@@ -52,9 +71,9 @@ service cloud.firestore {
         allow read, write: if t == 'demo' && col in ['races', 'riders', 'briefs', 'entries'];
       }
 
-      // Admin: kan se og slette alt på rigtige hold (oprydning)
+      // Admin: kan se, slette og gendanne (import) alt på alle hold
       match /{col}/{id} {
-        allow read, delete: if isAdmin();
+        allow read, write: if isAdmin();
       }
 
       // Rigtige hold
