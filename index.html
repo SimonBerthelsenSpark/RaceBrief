@@ -450,25 +450,42 @@ function raceRow(r, href, extraTags=''){
 }
 
 /* ===================== Front, login, teams ===================== */
-function vFront(){
-  const u = user(); const ms = memberships();
-  const loginBtn = isDSUser()
-    ? `<a class="bigbtn login" href="#/hold"><div class="ico">${I.flag}</div><div><b>Mine hold</b><small>Logget ind som ${esc(u.email)}</small></div><span class="go">›</span></a>`
-    : `<a class="bigbtn login" href="#/login"><div class="ico">${I.lock}</div><div><b>Log ind</b><small>DS: hold, ryttere og løb · Rytter: brug dit link</small></div><span class="go">›</span></a>`;
-  return `${plainTop()}
-  <section class="hero"><div class="chev">›››</div><div class="wrap">
-    <div class="kicker">Løbsforberedelse & evaluering · U19</div>
-    <h1>Klar til<br><em>start?</em></h1>
-    <p>Fra holdmødet før start til refleksionen efter målstregen – samlet ét sted, lige i lommen.</p>
-  </div><div class="road"></div></section>
+async function vFront(){
+  const u = user(); const ms = u ? memberships() : [];
+  const demoLink = `<p class="small muted" style="text-align:center;margin:22px 0 0"><a href="#/demo">▶ Prøv demoen</a></p>`;
+  const how = `<div class="sec"><div class="sech"><h2>Sådan virker det</h2></div>
+      <div class="card small"><b>1 · Før løbet</b> – DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet.<hr class="d"><b>🔒 Privat</b> – rytterne logger ind via deres personlige link og ser kun deres egne svar og holdets oplæg.</div></div>`;
+  const hero = (kicker, title, sub) => `<section class="hero"><div class="chev">›››</div><div class="wrap">
+    <div class="kicker">${kicker}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
+  const jersey = t => `<div class="jersey">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div>`;
+
+  // --- DS logget ind: fokus på egne hold ---
+  if(isDSUser()){
+    let teams = [];
+    try{ teams = (await D.list('teams', ['dsUids','array-contains',u.uid])).sort((a,b)=>(a.name||'').localeCompare(b.name||'')) }catch(e){ console.error(e) }
+    return `${plainTop()}${hero('DS · '+esc(u.email), 'Klar til<br><em>start?</em>', teams.length ? 'Vælg holdet du vil arbejde med.' : 'Opret dit første hold for at komme i gang.')}
+    <div class="wrap"><div class="frontbtns">
+      ${teams.map(t=>`<a class="bigbtn" href="#/t/${t.id}"><div class="ico" style="background:var(--red);color:#fff;font-family:var(--cond);font-weight:800;font-size:26px">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div><div><b>${esc(t.name)}</b><small>Sæson ${esc(t.season||'–')}</small></div><span class="go">›</span></a>`).join('')}
+      <a class="bigbtn ${teams.length?'':'login'}" href="#/hold"><div class="ico" style="${teams.length?'background:#efece5;color:var(--ink);font-size:30px;font-weight:700':''}">${teams.length?'+':I.flag}</div><div><b>${teams.length?'Nyt hold':'Opret hold'}</b><small>${teams.length?'Opret eller administrér dine hold':'Hold, ryttere og løb'}</small></div><span class="go">›</span></a>
+    </div>${demoLink}</div>${foot()}`;
+  }
+
+  // --- Rytter logget ind (via personligt link): fokus på eget hold ---
+  if(ms.length){
+    return `${plainTop()}${hero(esc(ms[0].teamName||'RaceBrief'), `Hej<br><em>${esc((ms[0].riderName||'rytter').split(' ')[0])}</em>`, 'Klar til næste løb? Se holdets plan og sæt dit fokus.')}
+    <div class="wrap"><div class="frontbtns">
+      ${ms.map(m=>`<a class="bigbtn" href="#/t/${esc(m.teamId)}/r"><div class="bib" style="width:52px;height:46px;font-size:24px">${esc(m.bib||'')}</div><div><b>Mine løb</b><small>${esc(m.riderName||'')} · ${esc(m.teamName||'')}</small></div><span class="go">›</span></a>`).join('')}
+    </div>${demoLink}</div>${foot()}`;
+  }
+
+  // --- Ikke logget ind ---
+  return `${plainTop()}${hero('Løbsforberedelse & evaluering · U19','Klar til<br><em>start?</em>','Fra holdmødet før start til refleksionen efter målstregen – samlet ét sted, lige i lommen.')}
   <div class="wrap">
     <div class="frontbtns">
       <a class="bigbtn demo" href="#/demo"><div class="ico">${I.play}</div><div><b>Prøv demoen</b><small>Test som rytter eller DS – uden login</small></div><span class="go">›</span></a>
-      ${loginBtn}
+      <a class="bigbtn login" href="#/login"><div class="ico">${I.lock}</div><div><b>Log ind</b><small>DS: hold, ryttere og løb · Rytter: brug dit link</small></div><span class="go">›</span></a>
     </div>
-    ${ms.length ? `<div class="sec"><div class="sech"><h2>Fortsæt som rytter</h2></div>${ms.map(m=>`<a class="teamcard" href="#/t/${esc(m.teamId)}/r"><div class="bib" style="width:48px;height:42px;font-size:22px">${esc(m.bib||'')}</div><div class="grow"><b>${esc(m.riderName||'Rytter')}</b><small>${esc(m.teamName||'')}</small></div><span class="arrow">›</span></a>`).join('')}</div>` : ''}
-    <div class="sec"><div class="sech"><h2>Sådan virker det</h2></div>
-      <div class="card small"><b>1 · Før løbet</b> – DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet.<hr class="d"><b>🔒 Privat</b> – rytterne logger ind via deres personlige link og ser kun deres egne svar og holdets oplæg.</div></div>
+    ${how}
   </div>${foot()}`;
 }
 
@@ -937,7 +954,7 @@ async function shareOrCopy(txt, okMsg){
 
 /* ===================== Router ===================== */
 async function routeView(p, q, reload){
-  if(!p.length) return vFront();
+  if(!p.length) return await vFront();
   if(p[0]==='demo'){
     if(!p[1]) return vDemoPick();
     const role = p[1]==='ds' ? 'ds' : 'rider';
@@ -965,7 +982,7 @@ async function routeView(p, q, reload){
     if(p[2]==='hold') return vTeamSettings();
     return vDsHome();
   }
-  return vFront();
+  return await vFront();
 }
 let rendering = 0;
 async function render(reload=true){
