@@ -8,7 +8,7 @@
 | **Demo** | Intet | Prøve appen som rytter eller DS på demo-holdet (`teams/demo`) |
 | **DS** | E-mail + adgangskode | Oprette flere hold, ryttere og løb; skrive oplæg; se alle svar på egne hold |
 | **Rytter** | Personligt link fra DS | Se holdets oplæg; skrive eget fokus, refleksion og scores (kun synligt for rytteren selv og DS) |
-| **Admin** | E-mail + adgangskode + `admins/{email}` | Generere og slette demodata; se liste over hold (ikke rytternes svar) |
+| **Admin** | E-mail + adgangskode + `admins/{email}` | Generere og slette demodata; se alle hold grupperet pr. DS; slette DS-data, hold, ryttere og løb |
 
 Demodata ligger kun i `teams/demo` og blandes aldrig med rigtige hold.
 

@@ -671,8 +671,8 @@ function vDsHome(){
     ${!ctx.demo?`<a class="back" style="color:var(--muted)" href="#/hold">‹ Mine hold</a>`:`<a class="back" style="color:var(--muted)" href="#/demo">‹ Skift rolle</a>`}
     <div class="kicker" style="color:var(--red);margin-top:10px">DS · ${esc(S.team?.season ? 'Sæson '+S.team.season : 'Sportsdirektør')}</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0 0 14px;font-size:32px;line-height:1">${esc(teamName())}</h2>
     ${setup?`<div class="callout yellow"><div class="kicker">Kom i gang</div><h3>Sæt holdet op</h3>
-      <div class="small" style="margin:6px 0 12px">${S.riders.length?'✓':'1.'} Tilføj ryttere og send dem deres personlige link<br>${S.races.length?'✓':'2.'} Læg løb ind – eller importér de kendte juniorløb 2027</div>
-      <div class="row" style="gap:8px;flex-wrap:wrap">${!S.riders.length?`<a class="btn sm" href="#/t/${ctx.teamId}/ryttere">+ Tilføj ryttere</a>`:''}${!S.races.length?`<button class="btn sm" data-act="importcal">⤓ Importér løb 2027</button>`:''}</div></div>`:''}
+      <div class="small" style="margin:6px 0 12px">${S.riders.length?'✓':'1.'} Tilføj ryttere og send dem deres personlige link<br>${S.races.length?'✓':'2.'} Opret holdets løb med <b>+ Nyt løb</b></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${!S.riders.length?`<a class="btn sm" href="#/t/${ctx.teamId}/ryttere">+ Tilføj ryttere</a>`:''}${!S.races.length?`<button class="btn sm" data-act="newrace">+ Nyt løb</button>`:''}</div></div>`:''}
     ${n?`<a href="${L.dRace(n.id)}" style="text-decoration:none"><div class="callout"><div class="row"><div class="kicker grow">Næste løb</div>${countdown(n)}</div><h3>${esc(n.name)}</h3><div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${briefStatus(n)}</div>${elevSvg(n,50)}</div></a>`:''}
     <div class="row" style="gap:8px"><button class="btn red grow" data-act="newrace">+ Nyt løb</button>${!ctx.demo?`<a class="btn ghost" href="#/t/${ctx.teamId}/ryttere">👥 Ryttere</a><a class="btn ghost" href="#/t/${ctx.teamId}/hold" aria-label="Holdindstillinger">${I.gear}</a>`:''}</div>
   </div>
@@ -789,7 +789,6 @@ function vTeamSettings(){
     <h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:10px 0 14px;font-size:32px;line-height:1">Holdindstillinger</h2>
     <div class="card"><label class="lbl" style="margin-top:0">Holdnavn</label><input type="text" data-doc="team|" data-f="name" value="${esc(S.team.name)}">
       <label class="lbl">Sæson</label><input type="text" data-doc="team|" data-f="season" value="${esc(S.team.season)}"></div>
-    <div class="card"><h3>⤓ Importér løbskalender 2027</h3><p class="small muted">Lægger ${CAL_2027.length} kendte danske juniorløb ind (Meldgaard, Ordrup, Tour de Himmelfart, Bording Cup, DM i Aarhus, Kvickly Odder Løb). Løb du allerede har, overskrives ikke.</p><button class="btn block" data-act="importcal">Importér</button></div>
     <div class="card"><h3>🗑️ Slet hold</h3><p class="small muted">Sletter holdet med alle løb, ryttere, oplæg og besvarelser. Kan ikke fortrydes.</p><button class="btn ghost block" style="color:var(--red);border-color:#f3c3c0" data-act="delteam">Slet ${esc(S.team.name)}</button></div>
   </div></div>${homeFab()}${foot()}`;
 }
@@ -819,11 +818,44 @@ async function vAdmin(){
     <button class="btn ghost block" style="color:var(--red);border-color:#f3c3c0;margin-top:6px" data-act="wipedemo">Slet demodata</button>
   </div>
   <div class="sec"><div class="sech"><h2>Rigtige hold</h2><small>${real.length} hold</small></div>
-    ${real.map(t=>`<div class="teamcard"><div class="jersey">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div><div class="grow"><b>${esc(t.name)}</b><small>${esc(t.ownerEmail||'')} · sæson ${esc(t.season||'')}${t.createdAt?' · oprettet '+new Date(t.createdAt).toLocaleDateString('da-DK'):''}</small></div></div>`).join('') || '<p class="empty">Ingen hold oprettet endnu.</p>'}
-    <p class="hint">Admin ser kun holdnavne – ikke rytternes svar.</p></div>
+    ${adminGroups(real) || '<p class="empty">Ingen hold oprettet endnu.</p>'}
+    <p class="hint">Sletning fjerner holdet med alle løb, ryttere, oplæg, svar og rytter-logins. DS-kontoen selv slettes i Firebase → Authentication.</p></div>
   <div class="row" style="gap:8px"><a class="btn ghost grow" href="#/hold">Mine hold</a><button class="btn ghost grow" data-act="logout">Log ud</button></div>
   </div>${foot()}`;
 }
+
+function adminGroups(teams){
+  const by = {}; teams.forEach(t=>{ const k=t.ownerEmail||'(ukendt DS)'; (by[k]=by[k]||[]).push(t) });
+  return Object.entries(by).sort(([a],[b])=>a.localeCompare(b)).map(([email,ts])=>`<div class="card">
+    <div class="row"><div class="grow"><div class="kicker" style="color:var(--red)">DS</div><b>${esc(email)}</b><div class="small muted">${ts.length} hold</div></div>
+      <button class="btn ghost sm" style="color:var(--red);border-color:#f3c3c0" data-act="admdelds" data-v="${esc(email)}">Slet alt fra DS</button></div>
+    ${ts.map(t=>`<div class="row" style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><div class="jersey" style="width:38px;height:38px;border-radius:10px;background:var(--red);color:#fff;display:grid;place-items:center;font-family:var(--cond);font-weight:800;font-size:18px;flex:none">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div>
+      <div class="grow"><b>${esc(t.name)}</b><div class="small muted">Sæson ${esc(t.season||'–')}${t.createdAt?' · oprettet '+new Date(t.createdAt).toLocaleDateString('da-DK'):''}</div></div>
+      <a class="btn ghost sm" href="#/admin/t/${t.id}">Åbn</a><button class="btn ghost sm" style="color:var(--red)" data-act="admdelteam" data-id="${t.id}">Slet</button></div>`).join('')}
+  </div>`).join('');
+}
+async function vAdminTeam(tid){
+  if(!isDSUser() || !(await isAdmin())) return vAdmin();
+  const tp = 'teams/'+tid;
+  const [team, races, riders, entries, members] = await Promise.all([D.get(tp), D.list(tp+'/races'), D.list(tp+'/riders'), D.list(tp+'/entries'), D.list(tp+'/members')]);
+  if(!team) { location.replace('#/admin'); return '' }
+  riders.sort((a,b)=>(a.bib||99)-(b.bib||99)); races.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const row = (main, sub, act, id) => `<div class="row" style="border-top:1px solid var(--line);padding:10px 0"><div class="grow"><b>${main}</b><div class="small muted">${sub}</div></div><button class="btn ghost sm" style="color:var(--red)" data-act="${act}" data-t="${tid}" data-id="${id}">Slet</button></div>`;
+  return `${plainTop()}${heroSmall('Admin · '+esc(team.ownerEmail||''), esc(team.name))}
+  <div class="wrap"><div class="authcard">
+    <div class="stat" style="grid-template-columns:repeat(4,1fr)">${[['løb',races.length],['ryttere',riders.length],['svar',entries.length],['logins',members.length]].map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    <button class="btn red block" style="margin-top:14px" data-act="admdelteam" data-id="${tid}">🗑️ Slet hele holdet</button>
+  </div>
+  <div class="sec"><div class="sech"><h2>Ryttere</h2><small>${riders.length}</small></div><div class="card" style="padding-top:6px">
+    ${riders.map(r=>row(`#${esc(r.bib)} ${esc(r.name)}`, `${entries.filter(e=>e.riderId===r.id).length} svar · ${members.filter(m=>m.riderId===r.id).length} login`, 'admdelrider', r.id)).join('') || '<p class="empty">Ingen ryttere.</p>'}
+  </div></div>
+  <div class="sec"><div class="sech"><h2>Løb</h2><small>${races.length}</small></div><div class="card" style="padding-top:6px">
+    ${races.map(r=>row(esc(r.name), `${fmt(r.date,{day:'numeric',month:'short',year:'numeric'})} · ${entries.filter(e=>e.raceId===r.id).length} svar`, 'admdelrace', r.id)).join('') || '<p class="empty">Ingen løb.</p>'}
+  </div></div>
+  <a class="btn ghost block" href="#/admin">‹ Tilbage til admin</a>
+  </div>${foot()}`;
+}
+async function deleteTeamFully(tid){ await D.batch(await wipeTeamOps(tid, TEAM_COLS)); await D.del('teams/'+tid) }
 
 /* ===================== Demo data ===================== */
 function demoOps(){
@@ -911,7 +943,7 @@ async function routeView(p, q, reload){
     return p[3] ? vRiderRace(p[3],q) : vRiderHome();
   }
   if(p[0]==='login'){ if(isDSUser() && !q.get('next')) { location.replace('#/hold'); return '' } return vLogin(q) }
-  if(p[0]==='admin') return await vAdmin();
+  if(p[0]==='admin') return (p[1]==='t' && p[2]) ? await vAdminTeam(p[2]) : await vAdmin();
   if(p[0]==='join') return await vJoin(p[1],p[2],p[3]);
   if(p[0]==='hold'){ if(!isDSUser()) return vLogin(new URLSearchParams('next=%23%2Fhold')); return await vMyTeams() }
   if(p[0]==='t' && p[1]){
@@ -984,11 +1016,8 @@ document.addEventListener('click', async e=>{
       const tid = rid(20); b.disabled=true;
       await fb.setDoc(fb.doc(db,'teams/'+tid), {name, season:val('ts'), dsUids:[user().uid], ownerEmail:user().email, createdAt:Date.now()});
       toast('Hold oprettet 🚴'); location.hash='#/t/'+tid; break }
-    case 'importcal': { const have=new Set(S.races.map(r=>r.id));
-      const ops = CAL_2027.filter(r=>!have.has(r.id)).map(r=>({path:`${tpath()}/races/${r.id}`,data:r}));
-      await D.batch(ops); toast(`${ops.length} løb importeret`); render(true); break }
     case 'delteam': { if(!await confirmBox('Slet hold?',`${esc(S.team.name)} og alt holdets data slettes permanent.`,'Slet hold')) break;
-      const ops = await wipeTeamOps(ctx.teamId, TEAM_COLS); await D.batch(ops); await D.del(tpath()); ctx=null; toast('Holdet er slettet'); location.hash='#/hold'; break }
+      await deleteTeamFully(ctx.teamId); ctx=null; toast('Holdet er slettet'); location.hash='#/hold'; break }
 
     /* --- ryttere (DS) --- */
     case 'addrider': { const name=val('nname'); if(!name){ toast('Skriv et navn'); break }
@@ -1044,6 +1073,21 @@ document.addEventListener('click', async e=>{
     case 'demo': { b.disabled=true; b.textContent='Ruller…';
       await D.batch(await wipeTeamOps(DEMO_TEAM,['races','riders','briefs','entries']));
       await D.batch(demoOps()); ui.tab={}; ctx=null; toast('🚴 Demodata klar!'); render(true); break }
+    case 'admdelteam': { const t = await D.get('teams/'+id); if(!await confirmBox('Slet hold?',`<b>${esc(t?.name||id)}</b> (${esc(t?.ownerEmail||'')}) slettes med alle løb, ryttere, oplæg, svar og logins. Kan ikke fortrydes.`,'Slet hold')) break;
+      b.disabled=true; await deleteTeamFully(id); toast('Holdet er slettet'); if(location.hash.startsWith('#/admin/t/')) location.hash='#/admin'; else render(true); break }
+    case 'admdelds': { const teams = (await D.list('teams')).filter(t=>t.id!==DEMO_TEAM && (t.ownerEmail||'(ukendt DS)')===v);
+      if(!await confirmBox('Slet alt fra DS?',`Alle ${teams.length} hold fra <b>${esc(v)}</b> slettes med alt indhold. Kan ikke fortrydes.<br><br><span class="small">Selve login-kontoen fjerner du i Firebase → Authentication.</span>`,'Slet alt')) break;
+      b.disabled=true; for(const t of teams) await deleteTeamFully(t.id); toast(`${teams.length} hold slettet`); render(true); break }
+    case 'admdelrider': { const t=b.dataset.t, tp='teams/'+t; const r=await D.get(`${tp}/riders/${id}`);
+      if(!await confirmBox('Slet rytter?',`<b>${esc(r?.name||id)}</b> slettes med svar og logins.`,'Slet')) break;
+      const [en, mem] = await Promise.all([D.list(tp+'/entries'), D.list(tp+'/members')]);
+      await D.batch([{del:true,path:`${tp}/riders/${id}`},{del:true,path:`${tp}/codes/${id}`},...en.filter(e=>e.riderId===id).map(e=>({del:true,path:`${tp}/entries/${e.id}`})),...mem.filter(m=>m.riderId===id).map(m=>({del:true,path:`${tp}/members/${m.id}`}))]);
+      toast('Rytter slettet'); render(true); break }
+    case 'admdelrace': { const t=b.dataset.t, tp='teams/'+t; const r=await D.get(`${tp}/races/${id}`);
+      if(!await confirmBox('Slet løb?',`<b>${esc(r?.name||id)}</b> slettes med oplæg og svar.`,'Slet')) break;
+      const en = await D.list(tp+'/entries');
+      await D.batch([{del:true,path:`${tp}/races/${id}`},{del:true,path:`${tp}/briefs/${id}`},...en.filter(e=>e.raceId===id).map(e=>({del:true,path:`${tp}/entries/${e.id}`}))]);
+      toast('Løb slettet'); render(true); break }
     case 'wipedemo': { if(!await confirmBox('Slet demodata?','Demo-holdets løb, ryttere, oplæg og svar slettes. Rigtige hold berøres ikke.','Slet demo')) break;
       await D.batch(await wipeTeamOps(DEMO_TEAM,['races','riders','briefs','entries'])); ctx=null; toast('Demodata slettet'); render(true); break }
   } }catch(err){ console.error(err); toast('Fejl: '+fbMsg(err)); b.disabled=false }
