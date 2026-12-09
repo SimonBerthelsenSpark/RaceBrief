@@ -317,8 +317,8 @@ async function useCtx(c, reload){
 }
 const teamName = () => S.team?.name || DEMO_NAME;
 const L = {
-  rHome: () => ctx.demo ? `#/demo/rytter/${ctx.riderId}` : `#/t/${ctx.teamId}/r`,
-  rRace: id => L.rHome()+'/'+id,
+  rHome: () => ctx.demo ? `#/demo/rytter/${ctx.riderId}` : (memberships().length===1 ? '#/' : `#/t/${ctx.teamId}/r`),
+  rRace: id => ctx.demo ? `#/demo/rytter/${ctx.riderId}/${id}` : `#/t/${ctx.teamId}/r/${id}`,
   dHome: () => ctx.demo ? '#/demo/ds' : `#/t/${ctx.teamId}`,
   dRace: id => ctx.demo ? `#/demo/ds/${id}` : `#/t/${ctx.teamId}/l/${id}`
 };
@@ -445,8 +445,8 @@ function topbar(){
   ${ctx?.demo ? `<div class="demobar"><div class="wrap">▶ DEMO · ${esc(DEMO_NAME)} – data deles med alle der tester</div></div>` : ''}`;
 }
 const plainTop = () => { ctx = null; return topbar() };
-const foot = (onFront=false) => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering${onFront?'':'<br><a href="#/">Forside</a>'}</div>`;
-const homeFab = () => ctx?.demo ? `<a class="fab" href="#/demo">↺ Skift rolle</a>` : `<a class="fab" href="#/">⌂ Forside</a>`;
+const foot = (onFront=(!location.hash||location.hash==='#/')) => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering${onFront?'':'<br><a href="#/">Forside</a>'}</div>`;
+const homeFab = () => ctx?.demo ? `<a class="fab" href="#/demo">↺ Skift rolle</a>` : ctx?.role==='rider' ? '' : `<a class="fab" href="#/">⌂ Forside</a>`;
 const emptyDemo = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Demoen er tom</h3><p class="muted small">Der er ingen demodata lige nu – prøv igen senere.</p><a class="btn red" href="#/">Til forsiden</a></div>`;
 const heroSmall = (kicker, title, sub='') => `<section class="hero" style="padding-bottom:58px"><div class="chev">›››</div><div class="wrap"><div class="kicker">${kicker}</div><h1 style="font-size:44px">${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
 
@@ -480,7 +480,12 @@ async function vFront(){
     </div></div>${foot(true)}`;
   }
 
-  // --- Rytter logget ind (via personligt link): fokus på eget hold ---
+  // --- Rytter med ét hold: forsiden ER rytterens løb ---
+  if(ms.length===1){
+    try{ await useCtx({teamId:ms[0].teamId, demo:false, role:'rider', riderId:ms[0].riderId}, true); return vRiderHome() }
+    catch(e){ console.error(e); return vNoAccess('rider') }
+  }
+  // --- Rytter på flere hold: vælg hold ---
   if(ms.length){
     return `${plainTop()}${hero(esc(ms[0].teamName||'RaceBrief'), `Hej<br><em>${esc((ms[0].riderName||'rytter').split(' ')[0])}</em>`, 'Klar til næste løb? Se holdets plan og sæt dit fokus.')}
     <div class="wrap"><div class="frontbtns">
@@ -554,7 +559,7 @@ async function vJoin(tid, riderId, code){
     const [team, r] = await Promise.all([D.get(`teams/${tid}`), D.get(`teams/${tid}/riders/${riderId}`)]);
     const ms = memberships().filter(m=>m.teamId!==tid);
     ms.push({teamId:tid, riderId, teamName:team?.name||'', riderName:r?.name||'', bib:r?.bib||''}); LS.set('memberships', ms);
-    location.replace(`#/t/${tid}/r`); return '<div class="loading"><div class="wheel"></div>Logger ind…</div>';
+    location.replace(ms.length===1 ? '#/' : `#/t/${tid}/r`); return '<div class="loading"><div class="wheel"></div>Logger ind…</div>';
   }catch(e){
     console.error(e);
     return `${plainTop()}${heroSmall('Rytter-login','Linket <em>virker ikke</em>')}<div class="wrap"><div class="authcard"><p>Vi kunne ikke logge dig ind med dette link. Det kan være nulstillet af din DS – bed om et nyt.</p><p class="small muted">${esc(fbMsg(e))}</p><a class="btn block" href="#/">Til forsiden</a></div></div>`;
@@ -589,21 +594,25 @@ function vRiderHome(){
   const up = S.races.filter(r=>!isPast(r)), past = S.races.filter(isPast).reverse();
   const n = up[0]; const missing = past.filter(r=>{ const e=entry(r.id,rid); return !(e.refl1||e.refl3) });
   const mine = past.slice().reverse().map(r=>({r, v: Number(entry(r.id,rid).scoreOwn)||null})).filter(x=>x.v);
+  const tab = ui.tab.rhome || 'up';
   let hero = '';
   if(n){ const b=brief(n.id); const t=(b.roles||[]).find(x=>x.riderId===rid); const e=entry(n.id,rid);
     hero = `<a href="${L.rRace(n.id)}" style="text-decoration:none"><div class="callout red"><div class="row"><div class="kicker grow" style="color:#fff">Næste løb</div>${countdown(n)}</div>
       <h3>${esc(n.name)}</h3><div class="small" style="opacity:.85">${fmt(n.date,{weekday:'long',day:'numeric',month:'long'})}${n.location?' · '+esc(n.location):''}</div>
       <div class="small" style="margin-top:10px;font-weight:600">${t?`🎯 Din opgave: ${esc(t.task)}`: b.goal ? '📋 Holdets plan er klar' : '⏳ Holdets plan kommer'} · ${e.focus?'✓ Fokus sat':'Sæt dit fokus ›'}</div></div></a>` }
+  const upView = `
+    ${hero}
+    ${missing.length ? `<button class="callout yellow" style="display:block;width:100%;text-align:left;border:0" data-act="tab" data-k="rhome" data-v="past"><div class="kicker">Husk</div><h3>${missing.length} løb mangler din refleksion</h3><div class="small">Se tidligere løb ›</div></button>`:''}
+    ${up.slice(n?1:0).map(r=>raceRow(r,L.rRace(r.id),riderStatusTags(r,rid))).join('')}
+    ${!up.length ? `<div class="card small muted">${S.races.length?'Ingen kommende løb lige nu.':'Din DS har ikke lagt løb ind endnu.'}</div>`:''}`;
+  const pastView = `
+    ${mine.length ? `<div class="card"><div class="row" style="margin-bottom:6px"><b class="grow">Min sæson</b><span class="small muted">Egen indsats (1–10)</span></div><div class="bars">${mine.map(x=>`<div class="b"><em>${x.v}</em><i style="height:${x.v*9}px;background:${x.v>=7?'var(--green)':x.v>=5?'var(--yellow)':'var(--red)'}"></i><span>${esc(x.r.short||x.r.name.split(' ')[0])}</span></div>`).join('')}</div></div>`:''}
+    ${past.map(r=>raceRow(r,L.rRace(r.id)+'?tab=efter',riderStatusTags(r,rid))).join('') || '<div class="card small muted">Ingen tidligere løb endnu.</div>'}`;
   return `${topbar()}<div class="wrap"><div class="sec">
     <div class="row" style="margin-bottom:14px"><div class="bib">${esc(me.bib)}</div><div class="grow"><div class="kicker" style="color:var(--red)">${esc(teamName())}</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:28px;line-height:1">Hej ${esc(me.name.split(' ')[0])}</h2></div></div>
-    ${hero}
-    ${missing.length ? `<a href="${L.rRace(missing[0].id)}?tab=efter" style="text-decoration:none"><div class="callout yellow"><div class="kicker">Husk</div><h3>${missing.length} løb mangler din refleksion</h3><div class="small">Start med ${esc(missing[0].name)} – det tager 3 minutter.</div></div></a>`:''}
-    ${!S.races.length ? '<div class="card small muted">Din DS har ikke lagt løb ind endnu.</div>':''}
-  </div>
-  ${up.length?`<div class="sec"><div class="sech"><h2>Kommende løb</h2><small>${up.length} løb</small></div>${up.map(r=>raceRow(r,L.rRace(r.id),riderStatusTags(r,rid))).join('')}</div>`:''}
-  ${mine.length ? `<div class="sec"><div class="sech"><h2>Min sæson</h2><small>Egen indsats (1–10)</small></div><div class="card"><div class="bars">${mine.map(x=>`<div class="b"><em>${x.v}</em><i style="height:${x.v*9}px;background:${x.v>=7?'var(--green)':x.v>=5?'var(--yellow)':'var(--red)'}"></i><span>${esc(x.r.short||x.r.name.split(' ')[0])}</span></div>`).join('')}</div></div></div>`:''}
-  ${past.length?`<div class="sec"><div class="sech"><h2>Kørte løb</h2></div>${past.map(r=>raceRow(r,L.rRace(r.id)+'?tab=efter',riderStatusTags(r,rid))).join('')}</div>`:''}
-  </div>${homeFab()}${foot()}`;
+    <div class="tabs" style="margin-top:0"><button class="${tab==='up'?'on':''}" data-act="tab" data-k="rhome" data-v="up">Kommende${up.length?` (${up.length})`:''}</button><button class="${tab==='past'?'on':''}" data-act="tab" data-k="rhome" data-v="past">Tidligere løb${missing.length?` <span class="tag yellow" style="padding:1px 7px">${missing.length}</span>`:past.length?` (${past.length})`:''}</button></div>
+    ${tab==='up' ? upView : pastView}
+  </div></div>${homeFab()}${foot()}`;
 }
 
 function raceHead(r, backHref, backLabel){
