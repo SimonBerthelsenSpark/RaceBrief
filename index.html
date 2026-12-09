@@ -397,6 +397,7 @@ setInterval(()=>{ if(user() && document.visibilityState==='visible') touchPresen
 const ago = ts => { const m = Math.round((Date.now()-ts)/60e3); if(m<1) return 'lige nu'; if(m<60) return `for ${m} min siden`; const h=Math.round(m/60); if(h<24) return `for ${h} t siden`; const d=Math.round(h/24); return d<14 ? `for ${d} dage siden` : new Date(ts).toLocaleDateString('da-DK') };
 const stamp = ts => new Date(ts).toLocaleString('da-DK',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
+const AD = { logs:[], more:true, users:null, filter:'', role:'' };
 /* ===================== Utils ===================== */
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nl = s => esc(s).replace(/\n/g,'<br>');
@@ -881,15 +882,19 @@ function vTeamSettings(){
 /* ---------- Admin ---------- */
 async function isAdmin(){
   const u = user(); if(!u || u.isAnonymous || !u.email) return false;
-  try{ return (await D.get(`users/${u.uid}`))?.role === 'admin' }catch{ return false }
+  try{ const d = await D.get(`users/${u.uid}`); AD.diag = {found:!!d, role:d?.role}; return d?.role === 'admin' }
+  catch(e){ AD.diag = {error: e?.code || e?.message || String(e)}; return false }
 }
-const AD = { logs:[], more:true, users:null, filter:'', role:'' };
 async function vAdmin(){
   if(!isDSUser()) return vLogin(new URLSearchParams('next=%23%2Fadmin'));
   const u = user();
   if(!(await isAdmin())) return `${plainTop()}${heroSmall('Admin','Ikke <em>admin</em>')}<div class="wrap"><div class="authcard">
     <p>Du er logget ind som <b>${esc(u.email)}</b>, men kontoen er ikke admin.</p>
-    <p class="small"><b>Gør dig selv til admin:</b></p><ol class="steps small"><li>Firebase-konsollen → Firestore → <code>users</code></li><li>Åbn dokumentet <code>${esc(u.uid)}</code></li><li>Tilføj feltet <code>role</code> = <code>"admin"</code> (string)</li><li>Genindlæs denne side</li></ol><p class="small muted">Eller bed en anden admin om at trykke “Gør til admin” ud for dig under Aktivitet.</p></div></div>${foot()}`;
+    <p class="small"><b>Gør dig selv til admin:</b></p><ol class="steps small"><li>Firebase-konsollen → Firestore → <code>users</code></li><li>Åbn dokumentet <code>${esc(u.uid)}</code></li><li>Tilføj feltet <code>role</code> = <code>"admin"</code> (string)</li><li>Genindlæs denne side</li></ol><p class="small muted">Eller bed en anden admin om at trykke “Gør til admin” ud for dig under Aktivitet.</p>
+    <div class="small" style="background:#efece5;border-radius:10px;padding:10px 12px;margin-top:10px"><b>Det læser appen lige nu:</b><br>
+    ${AD.diag?.error ? `Fejl ved læsning af <code>users/${esc(u.uid)}</code>: <code>${esc(AD.diag.error)}</code>`
+      : !AD.diag?.found ? `Dokumentet <code>users/${esc(u.uid)}</code> findes ikke.`
+      : `role = <code>${esc(JSON.stringify(AD.diag.role))}</code> ${AD.diag.role===undefined?'(feltet mangler)':typeof AD.diag.role!=='string'?'(skal være typen string)':'(skal være præcis <code>"admin"</code> – uden ekstra mellemrum eller anførselstegn)'}`}</div></div></div>${foot()}`;
   const tab = ui.tab.admin || 'oversigt';
   const tabs = `<div class="tabs" style="margin-top:0">${[['oversigt','Oversigt'],['aktivitet','Aktivitet'],['data','Eksport']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-k="admin" data-v="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
