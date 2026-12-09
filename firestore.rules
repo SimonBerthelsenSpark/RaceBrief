@@ -2,14 +2,14 @@ rules_version = '2';
 
 // RaceBrief – sikkerhedsregler
 //
-//  admins/{email}                 Admin-konti (oprettes manuelt i konsollen) – kan slette alt
 //  teams/demo/...                 Demo-holdet: åbent for alle, adskilt fra rigtige hold
 //  teams/{teamId}                 Rigtigt hold – ejes af DS'er i dsUids
 //  teams/{teamId}/races|riders|briefs   DS skriver, holdets ryttere læser
 //  teams/{teamId}/entries         Rytterens svar: kun rytteren selv og DS
 //  teams/{teamId}/codes/{riderId} Personlig login-kode pr. rytter – kun DS
 //  teams/{teamId}/members/{uid}   Enhed logget ind som rytter (via personligt link)
-//  users/{uid}                    Sidst set / login pr. bruger (til admin)
+//  users/{uid}                    Sidst set / login pr. bruger. role == 'admin' giver admin-adgang
+//                                 (kun en admin eller Firebase-konsollen kan sætte role)
 //  logs/{id}                      Aktivitetslog – alle må skrive egne hændelser, kun admin læser
 
 service cloud.firestore {
@@ -17,9 +17,9 @@ service cloud.firestore {
 
     function signedIn()   { return request.auth != null; }
     function isPassword() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'password'; }
+    function userPath()   { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function isAdmin() {
-      return isPassword() && request.auth.token.email != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+      return isPassword() && exists(userPath()) && get(userPath()).data.get('role', '') == 'admin';
     }
     function teamPath(t)   { return /databases/$(database)/documents/teams/$(t); }
     function isDS(t) {
@@ -29,16 +29,15 @@ service cloud.firestore {
     function isMember(t)   { return signedIn() && exists(memberPath(t)); }
     function myRider(t)    { return get(memberPath(t)).data.riderId; }
 
-    // ---------- Admin ----------
-    match /admins/{email} {
-      allow read: if isPassword() && request.auth.token.email.lower() == email;
-      allow write: if false; // kun via Firebase-konsollen
-    }
-
     // ---------- Brugere (tilstedeværelse) ----------
     match /users/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      allow write: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid);
+      // Brugeren må opdatere sit eget dokument – men aldrig feltet 'role'
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
+                                     && !('role' in request.resource.data));
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
+                                     && request.resource.data.get('role', null) == resource.data.get('role', null));
+      allow delete: if isAdmin();
     }
 
     // ---------- Aktivitetslog ----------

@@ -881,7 +881,7 @@ function vTeamSettings(){
 /* ---------- Admin ---------- */
 async function isAdmin(){
   const u = user(); if(!u || u.isAnonymous || !u.email) return false;
-  try{ return !!(await D.get(`admins/${u.email.toLowerCase()}`)) }catch{ return false }
+  try{ return (await D.get(`users/${u.uid}`))?.role === 'admin' }catch{ return false }
 }
 const AD = { logs:[], more:true, users:null, filter:'', role:'' };
 async function vAdmin(){
@@ -889,7 +889,7 @@ async function vAdmin(){
   const u = user();
   if(!(await isAdmin())) return `${plainTop()}${heroSmall('Admin','Ikke <em>admin</em>')}<div class="wrap"><div class="authcard">
     <p>Du er logget ind som <b>${esc(u.email)}</b>, men kontoen er ikke admin.</p>
-    <p class="small"><b>Gør dig selv til admin:</b></p><ol class="steps small"><li>Firebase-konsollen → Firestore → <b>Start collection</b></li><li>Collection ID: <code>admins</code></li><li>Document ID: <code>${esc(u.email.toLowerCase())}</code> – tilføj et felt, fx <code>role = "admin"</code></li><li>Genindlæs denne side</li></ol></div></div>${foot()}`;
+    <p class="small"><b>Gør dig selv til admin:</b></p><ol class="steps small"><li>Firebase-konsollen → Firestore → <code>users</code></li><li>Åbn dokumentet <code>${esc(u.uid)}</code></li><li>Tilføj feltet <code>role</code> = <code>"admin"</code> (string)</li><li>Genindlæs denne side</li></ol><p class="small muted">Eller bed en anden admin om at trykke “Gør til admin” ud for dig under Aktivitet.</p></div></div>${foot()}`;
   const tab = ui.tab.admin || 'oversigt';
   const tabs = `<div class="tabs" style="margin-top:0">${[['oversigt','Oversigt'],['aktivitet','Aktivitet'],['data','Eksport']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-k="admin" data-v="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
@@ -920,7 +920,7 @@ async function vAdmin(){
     body = `<div class="card">
       <div class="row"><b class="grow">Brugere</b><span class="small"><i class="dot on" style="display:inline-block"></i> ${online.length} online nu</span></div>
       <div style="margin-top:8px">${AD.users.slice(0,AD.showAllUsers?999:8).map(x=>{ const on = isOn(x);
-        return `<div class="rrow"><i class="dot ${on?'on':''}" style="background:${on?'':'#c9c4b8'}"></i><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(x.label||x.email||x.uid)}</b><span class="rsub">${roleTag(x.kind)} ${x.teamName?esc(x.teamName)+' · ':''}${esc(x.device||'')}</span></div><span class="small muted" style="white-space:nowrap;text-align:right">${on?'<b style="color:var(--green)">online</b>':x.loggedOut&&x.loggedOut>=(x.lastSeen||0)-1000?'logget ud '+ago(x.loggedOut):'sidst set '+ago(x.lastSeen||0)}${x.lastLogin?`<br><span style="font-size:11px">login ${stamp(x.lastLogin)}</span>`:''}</span></div>` }).join('') || '<p class="empty">Ingen brugere endnu.</p>'}</div>
+        return `<div class="rrow"><i class="dot ${on?'on':''}" style="background:${on?'':'#c9c4b8'}"></i><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(x.label||x.email||x.uid)}</b><span class="rsub">${roleTag(x.kind)} ${x.role==='admin'?roleTag('admin'):''} ${x.teamName?esc(x.teamName)+' · ':''}${esc(x.device||'')}</span></div><span class="small muted" style="white-space:nowrap;text-align:right">${on?'<b style="color:var(--green)">online</b>':x.loggedOut&&x.loggedOut>=(x.lastSeen||0)-1000?'logget ud '+ago(x.loggedOut):'sidst set '+ago(x.lastSeen||0)}${x.lastLogin?`<br><span style="font-size:11px">login ${stamp(x.lastLogin)}</span>`:''}${x.kind==='DS' && x.uid!==user().uid ? `<br><button class="linkbtn" style="font-size:12px" data-act="admtoggle" data-id="${esc(x.uid)}" data-v="${x.role==='admin'?'':'admin'}">${x.role==='admin'?'Fjern admin':'Gør til admin'}</button>`:''}</span></div>` }).join('') || '<p class="empty">Ingen brugere endnu.</p>'}</div>
       ${AD.users.length>8 && !AD.showAllUsers ? `<button class="linkbtn" style="margin-top:6px" data-act="admallusers">Vis alle ${AD.users.length}</button>`:''}
     </div>
     <div class="card">
@@ -1242,6 +1242,10 @@ document.addEventListener('click', async e=>{
       const en = await D.list(tp+'/entries');
       await D.batch([{del:true,path:`${tp}/races/${id}`},{del:true,path:`${tp}/briefs/${id}`},...en.filter(e=>e.raceId===id).map(e=>({del:true,path:`${tp}/entries/${e.id}`}))]);
       logAct('Slettede løb (admin)', {role:'admin', teamId:t, teamName:null, target:r?.name||id}); toast('Løb slettet'); render(true); break }
+    case 'admtoggle': { const x = AD.users.find(y=>y.uid===id); const make = v==='admin';
+      if(!await confirmBox(make?'Gør til admin?':'Fjern admin?', `<b>${esc(x?.label||id)}</b> ${make?'får adgang til admin-siden: alle hold, log, sletning og eksport.':'mister adgangen til admin-siden.'}`, make?'Gør til admin':'Fjern admin')) break;
+      await D.set(`users/${id}`, {role: make ? 'admin' : null}); logAct(make?'Gjorde bruger til admin':'Fjernede admin-rolle', {role:'admin', target:x?.label||id});
+      AD.users=null; toast(make?'Brugeren er nu admin':'Admin-rollen er fjernet'); render(false); break }
     case 'admrefresh': AD.logs=[]; AD.more=true; AD.users=null; render(false); break;
     case 'admmore': { const last = AD.logs.at(-1); const page = await D.query('logs',{order:'ts',dir:'desc',lim:100,after:last?.ts}); AD.logs.push(...page); AD.more = page.length===100; render(false); break }
     case 'admrole': AD.role=v; render(false); break;
