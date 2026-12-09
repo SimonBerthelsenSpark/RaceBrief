@@ -21,6 +21,11 @@ Demodata ligger kun i `teams/demo` og blandes aldrig med rigtige hold.
 6. Log ind én gang, så oprettes `users/{din uid}`. Åbn det i **Firestore → Data → users** og tilføj feltet `role = "admin"` (string). Herefter kan du gøre andre til admin fra admin-siden.
 7. Åbn `/#/admin` → **Generér demodata**.
 
+## Gratis-version og godkendelse
+En ny DS kan have **5 ryttere i alt** (på tværs af sine hold). Herefter vises **Anmod om pris**, som gemmer en anmodning på `users/{uid}.priceRequest`.
+Admin ser anmodningerne øverst under Admin → Oversigt og trykker **Godkend** (`users/{uid}.approved = true`). Godkendte DS'er og admins har ingen grænse.
+Grænsen håndhæves i appen; `approved` og `role` kan kun ændres af admin.
+
 ## Datastruktur
 ```
 teams/{teamId}                 name, season, dsUids[], ownerEmail

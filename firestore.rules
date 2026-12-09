@@ -8,7 +8,8 @@ rules_version = '2';
 //  teams/{teamId}/entries         Rytterens svar: kun rytteren selv og DS
 //  teams/{teamId}/codes/{riderId} Personlig login-kode pr. rytter – kun DS
 //  teams/{teamId}/members/{uid}   Enhed logget ind som rytter (via personligt link)
-//  users/{uid}                    Sidst set / login pr. bruger. role == 'admin' giver admin-adgang
+//  users/{uid}                    Sidst set / login pr. bruger. role == 'admin' giver admin-adgang,
+//                                 approved == true fjerner grænsen på 5 ryttere
 //                                 (kun en admin eller Firebase-konsollen kan sætte role)
 //  logs/{id}                      Aktivitetslog – alle må skrive egne hændelser, kun admin læser
 
@@ -32,11 +33,12 @@ service cloud.firestore {
     // ---------- Brugere (tilstedeværelse) ----------
     match /users/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      // Brugeren må opdatere sit eget dokument – men aldrig feltet 'role'
+      // Brugeren må opdatere sit eget dokument – men aldrig felterne 'role' og 'approved'
       allow create: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
-                                     && !('role' in request.resource.data));
+                                     && !('role' in request.resource.data) && !('approved' in request.resource.data));
       allow update: if isAdmin() || (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
-                                     && request.resource.data.get('role', null) == resource.data.get('role', null));
+                                     && request.resource.data.get('role', null) == resource.data.get('role', null)
+                                     && request.resource.data.get('approved', null) == resource.data.get('approved', null));
       allow delete: if isAdmin();
     }
 

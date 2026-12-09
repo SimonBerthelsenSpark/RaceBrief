@@ -400,6 +400,34 @@ const ago = ts => { const m = Math.round((Date.now()-ts)/60e3); if(m<1) return '
 const stamp = ts => new Date(ts).toLocaleString('da-DK',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
 const AD = { logs:[], more:true, users:null, filter:'', role:'' };
+const FREE_RIDERS = 5;
+let PLAN = null; // {approved, admin, used, request}
+async function loadPlan(){
+  const u = user(); if(!u || u.isAnonymous) return PLAN = null;
+  const me = await D.getServer(`users/${u.uid}`).catch(()=>null) || {};
+  const teams = await D.list('teams', ['dsUids','array-contains',u.uid]).catch(()=>[]);
+  const counts = await Promise.all(teams.map(t=>D.list(`teams/${t.id}/riders`).then(a=>a.length).catch(()=>0)));
+  return PLAN = { approved: me.approved===true || me.role==='admin', admin: me.role==='admin', used: counts.reduce((a,b)=>a+b,0), request: me.priceRequest||null };
+}
+const planLeft = () => PLAN && !PLAN.approved ? Math.max(0, FREE_RIDERS - PLAN.used) : Infinity;
+async function priceRequestModal(){
+  const u = user(); const done = PLAN?.request;
+  const m = await modal(`<div class="kicker" style="color:var(--red)">Gratis-versionen</div><h2>Du har brugt dine ${FREE_RIDERS} gratis ryttere</h2>
+    <p class="muted">Med en gratis konto kan du have op til ${FREE_RIDERS} ryttere i alt. Vil du have hele holdet med, så send en anmodning – så vender vi tilbage med en pris og låser op for din konto.</p>
+    ${done ? `<div class="ok">✓ Du sendte en anmodning ${ago(done.ts)}. Vi vender tilbage hurtigst muligt.</div>` : ''}
+    <label class="lbl">Klub / hold</label><input type="text" id="pq_club" value="${esc(done?.club || S.team?.name || '')}" placeholder="fx Team Kvickly Odder U19">
+    <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Ca. antal ryttere</label><input type="number" id="pq_n" value="${esc(done?.riders || '')}" placeholder="fx 12"></div>
+    <div class="grow"><label class="lbl">Telefon <small>(valgfri)</small></label><input type="text" id="pq_phone" value="${esc(done?.phone || '')}" inputmode="tel"></div></div>
+    <label class="lbl">Besked <small>(valgfri)</small></label><textarea id="pq_msg" placeholder="Fx antal hold, sæsonstart…">${esc(done?.msg || '')}</textarea>
+    <p class="small muted" style="margin-top:8px">Vi svarer på <b>${esc(u?.email||'')}</b>.</p>
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn ghost grow" data-m="no">Ikke nu</button><button class="btn red grow" data-m="ok">${done?'Send igen':'Anmod om pris'}</button></div>`);
+  if(!m) return;
+  const req = {ts:Date.now(), club:m.querySelector('#pq_club').value.trim(), riders:m.querySelector('#pq_n').value, phone:m.querySelector('#pq_phone').value.trim(), msg:m.querySelector('#pq_msg').value.trim(), email:u.email};
+  await D.set(`users/${u.uid}`, {uid:u.uid, priceRequest:req}); if(PLAN) PLAN.request = req;
+  logAct('Anmodede om pris', {target:req.club, detail:`${req.riders||'?'} ryttere${req.phone?' · '+req.phone:''}`});
+  toast('Tak! Din anmodning er sendt 🚴'); render(false);
+}
+
 /* ===================== Utils ===================== */
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nl = s => esc(s).replace(/\n/g,'<br>');
@@ -859,9 +887,13 @@ function vRidersAdmin(){
     <a class="back" style="color:var(--muted)" href="${L.dHome()}">‹ ${esc(teamName())}</a>
     <div class="row" style="margin:10px 0 4px;align-items:baseline"><h2 class="grow" style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:32px;line-height:1">Ryttere</h2>${n?`<span class="small muted">${online}/${n} logget ind</span>`:''}</div>
     <p class="small muted" style="margin:0 0 14px">Kopiér hver rytters personlige link og send det privat. Linket logger rytteren ind på telefonen.</p>
-    <div class="card" style="padding:12px">
+    ${PLAN && !PLAN.approved && planLeft()===0 ? `<div class="callout yellow"><div class="kicker">Gratis-versionen</div><h3>${FREE_RIDERS} af ${FREE_RIDERS} ryttere brugt</h3>
+      <div class="small" style="margin:4px 0 12px">${PLAN.request ? `✓ Du har anmodet om pris ${ago(PLAN.request.ts)} – vi vender tilbage. Når din konto er godkendt, kan du tilføje flere ryttere.` : 'Vil du have hele holdet med? Send en anmodning, så vender vi tilbage med en pris.'}</div>
+      <button class="btn" data-act="pricereq">${PLAN.request ? 'Se / send anmodning igen' : 'Anmod om pris'}</button></div>`
+    : `<div class="card" style="padding:12px">
       <div class="addrow"><input type="number" id="nbib" placeholder="Nr."><input type="text" id="nname" placeholder="Navn på ny rytter" enterkeyhint="done"><button class="btn red" data-act="addrider" aria-label="Tilføj rytter">+ Tilføj</button></div>
-    </div>
+      ${PLAN && !PLAN.approved ? `<div class="small muted" style="margin-top:8px">Gratis-version: <b>${PLAN.used} af ${FREE_RIDERS}</b> ryttere brugt (på tværs af dine hold). <button class="linkbtn" style="font-size:13px" data-act="pricereq">Anmod om pris</button></div>`:''}
+    </div>`}
     ${n ? `<div class="card rlist">${S.riders.map(r=>{ const conn = S.members.filter(m=>m.riderId===r.id).length;
       return `<div class="rrow">
         <div class="bib">${esc(r.bib)}</div>
@@ -901,11 +933,19 @@ async function vAdmin(){
   const tabs = `<div class="tabs" style="margin-top:0">${[['oversigt','Oversigt'],['aktivitet','Aktivitet'],['data','Eksport']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-k="admin" data-v="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
   if(tab==='oversigt'){
+    const allUsers = await D.list('users').catch(()=>[]);
+    const pend = allUsers.filter(x=>x.kind==='DS' && x.approved!==true && x.role!=='admin').sort((a,b)=>(b.priceRequest?.ts||0)-(a.priceRequest?.ts||0)||(b.lastSeen||0)-(a.lastSeen||0));
+    const reqCard = pend.length ? `<div class="card" style="border:2px solid var(--yellow)"><div class="row"><b class="grow">Brugere der venter på godkendelse</b>${(n=>n?`<span class="tag yellow">${n} anmodning${n>1?'er':''}</span>`:'')(pend.filter(x=>x.priceRequest).length)}</div>
+      <p class="small muted" style="margin:4px 0 6px">Ikke-godkendte DS'er kan have ${FREE_RIDERS} ryttere i alt. Godkend for at låse op.</p>
+      ${pend.map(x=>`<div class="rrow" style="align-items:flex-start"><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(x.email||x.label||x.uid)}</b>
+        ${x.priceRequest ? `<div class="small" style="margin-top:2px"><b>💬&nbsp;Anmoder om pris</b> ${ago(x.priceRequest.ts)} · ${esc(x.priceRequest.club||'')}${x.priceRequest.riders?` · ca. ${esc(x.priceRequest.riders)} ryttere`:''}${x.priceRequest.phone?` · ☎ ${esc(x.priceRequest.phone)}`:''}${x.priceRequest.msg?`<div class="muted">“${esc(x.priceRequest.msg)}”</div>`:''}</div>` : `<span class="rsub">Ingen anmodning endnu · sidst set ${ago(x.lastSeen||0)}</span>`}</div>
+        <button class="btn sm ${x.priceRequest?'red':'ghost'}" data-act="admapprove" data-id="${esc(x.uid)}" data-v="1">Godkend</button></div>`).join('')}
+    </div>` : '';
     const tp = 'teams/'+DEMO_TEAM;
     const [races, riders, briefs, entries, teams] = await Promise.all(['races','riders','briefs','entries'].map(c=>D.list(tp+'/'+c)).concat([D.list('teams')]));
     const real = teams.filter(t=>t.id!==DEMO_TEAM).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
     const cnt = {løb:races.length, ryttere:riders.length, oplæg:briefs.length, svar:entries.length};
-    body = `<div class="authcard" style="margin-top:0">
+    body = `${reqCard}<div class="authcard" style="margin-top:0">
       <div class="row"><div class="grow"><b>Demo-holdet</b><div class="small muted">Adskilt fra rigtige hold · <code>teams/demo</code></div></div><a class="btn ghost sm" href="#/demo">Åbn ▶</a></div>
       <div class="stat" style="grid-template-columns:repeat(4,1fr);margin-top:12px">${Object.entries(cnt).map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
       <button class="btn red block" style="margin-top:14px" data-act="demo">🚴 Generér demodata</button>
@@ -927,7 +967,7 @@ async function vAdmin(){
     body = `<div class="card">
       <div class="row"><b class="grow">Brugere</b><span class="small"><i class="dot on" style="display:inline-block"></i> ${online.length} online nu</span></div>
       <div style="margin-top:8px">${AD.users.slice(0,AD.showAllUsers?999:8).map(x=>{ const on = isOn(x);
-        return `<div class="rrow"><i class="dot ${on?'on':''}" style="background:${on?'':'#c9c4b8'}"></i><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(x.label||x.email||x.uid)}</b><span class="rsub">${roleTag(x.kind)} ${x.role==='admin'?roleTag('admin'):''} ${x.teamName?esc(x.teamName)+' · ':''}${esc(x.device||'')}</span></div><span class="small muted" style="white-space:nowrap;text-align:right">${on?'<b style="color:var(--green)">online</b>':x.loggedOut&&x.loggedOut>=(x.lastSeen||0)-1000?'logget ud '+ago(x.loggedOut):'sidst set '+ago(x.lastSeen||0)}${x.lastLogin?`<br><span style="font-size:11px">login ${stamp(x.lastLogin)}</span>`:''}${x.kind==='DS' && x.uid!==user().uid ? `<br><button class="linkbtn" style="font-size:12px" data-act="admtoggle" data-id="${esc(x.uid)}" data-v="${x.role==='admin'?'':'admin'}">${x.role==='admin'?'Fjern admin':'Gør til admin'}</button>`:''}</span></div>` }).join('') || '<p class="empty">Ingen brugere endnu.</p>'}</div>
+        return `<div class="rrow"><i class="dot ${on?'on':''}" style="background:${on?'':'#c9c4b8'}"></i><div class="grow" style="min-width:0"><b style="font-size:14px">${esc(x.label||x.email||x.uid)}</b><span class="rsub">${roleTag(x.kind)} ${x.role==='admin'?roleTag('admin'):''}${x.kind==='DS'&&x.role!=='admin'?(x.approved?'<span class="tag green" style="padding:1px 7px;font-size:11px">godkendt</span>':'<span class="tag" style="padding:1px 7px;font-size:11px">gratis</span>'):''} ${x.teamName?esc(x.teamName)+' · ':''}${esc(x.device||'')}</span></div><span class="small muted" style="white-space:nowrap;text-align:right">${on?'<b style="color:var(--green)">online</b>':x.loggedOut&&x.loggedOut>=(x.lastSeen||0)-1000?'logget ud '+ago(x.loggedOut):'sidst set '+ago(x.lastSeen||0)}${x.lastLogin?`<br><span style="font-size:11px">login ${stamp(x.lastLogin)}</span>`:''}${x.kind==='DS' && x.role!=='admin' ? `<br><button class="linkbtn" style="font-size:12px" data-act="admapprove" data-id="${esc(x.uid)}" data-v="${x.approved?'':'1'}">${x.approved?'Fjern godkendelse':'Godkend bruger'}</button>`:''}${x.kind==='DS' && x.uid!==user().uid ? `<br><button class="linkbtn" style="font-size:12px" data-act="admtoggle" data-id="${esc(x.uid)}" data-v="${x.role==='admin'?'':'admin'}">${x.role==='admin'?'Fjern admin':'Gør til admin'}</button>`:''}</span></div>` }).join('') || '<p class="empty">Ingen brugere endnu.</p>'}</div>
       ${AD.users.length>8 && !AD.showAllUsers ? `<button class="linkbtn" style="margin-top:6px" data-act="admallusers">Vis alle ${AD.users.length}</button>`:''}
     </div>
     <div class="card">
@@ -1117,7 +1157,7 @@ async function routeView(p, q, reload){
     try{ await useCtx({teamId:tid, demo:false, role:'ds'}, reload) }catch(e){ console.error(e); return vNoAccess('ds') }
     if(!S.team || !(S.team.dsUids||[]).includes(user().uid)) return vNoAccess('ds');
     if(p[2]==='l' && p[3]) return vDsRace(p[3],q);
-    if(p[2]==='ryttere') return vRidersAdmin();
+    if(p[2]==='ryttere'){ await loadPlan(); return vRidersAdmin() }
     if(p[2]==='hold') return vTeamSettings();
     return vDsHome();
   }
@@ -1187,10 +1227,12 @@ document.addEventListener('click', async e=>{
       await logAct('Slettede hold', {target:S.team.name}); await deleteTeamFully(ctx.teamId); ctx=null; toast('Holdet er slettet'); location.hash='#/hold'; break }
 
     /* --- ryttere (DS) --- */
+    case 'pricereq': await priceRequestModal(); break;
     case 'addrider': { const name=val('nname'); if(!name){ toast('Skriv et navn'); break }
+      if(!ctx.demo){ await loadPlan(); if(planLeft()<=0){ await priceRequestModal(); render(false); break } }
       const id_='r-'+slug(name).slice(0,20)+'-'+rid(4).toLowerCase(); const code=rid(10);
       await D.batch([{path:`${tpath()}/riders/${id_}`,data:{bib:Number(val('nbib'))||((S.riders.at(-1)?.bib||10)+1),name,type:''}},{path:`${tpath()}/codes/${id_}`,data:{code}}]);
-      logAct('Tilføjede rytter', {target:name}); toast(`${name} tilføjet`); await render(true); setTimeout(()=>document.getElementById('nname')?.focus(),50); break }
+      logAct('Tilføjede rytter', {target:name}); toast(`${name} tilføjet`); if(PLAN) PLAN.used++; await render(true); setTimeout(()=>document.getElementById('nname')?.focus(),50); break }
     case 'copylink': { const r=rider(id); if(!S.codes[id]){ const code=rid(10); await D.set(`${tpath()}/codes/${id}`,{code}); S.codes[id]=code }
       await copyText(joinLink(r),'🔗 Link kopieret til udklipsholderen'); logAct('Kopierede personligt link', {target:r.name}); break }
     case 'editrider': { const r=rider(id); const conn=S.members.filter(m=>m.riderId===id).length;
@@ -1267,6 +1309,10 @@ document.addEventListener('click', async e=>{
       if(!await confirmBox(make?'Gør til admin?':'Fjern admin?', `<b>${esc(x?.label||id)}</b> ${make?'får adgang til admin-siden: alle hold, log, sletning og eksport.':'mister adgangen til admin-siden.'}`, make?'Gør til admin':'Fjern admin')) break;
       await D.set(`users/${id}`, {role: make ? 'admin' : null}); logAct(make?'Gjorde bruger til admin':'Fjernede admin-rolle', {role:'admin', target:x?.label||id});
       AD.users=null; toast(make?'Brugeren er nu admin':'Admin-rollen er fjernet'); render(false); break }
+    case 'admapprove': { const ok = v==='1'; const x = (AD.users||[]).find(y=>y.uid===id) || await D.get(`users/${id}`);
+      if(!await confirmBox(ok?'Godkend bruger?':'Fjern godkendelse?', `<b>${esc(x?.email||x?.label||id)}</b> ${ok?`kan derefter oprette ubegrænset antal ryttere.`:`går tilbage til gratis-versionen (${FREE_RIDERS} ryttere).`}`, ok?'Godkend':'Fjern')) break;
+      await D.set(`users/${id}`, ok ? {approved:true, approvedAt:Date.now()} : {approved:false, approvedAt:null});
+      logAct(ok?'Godkendte bruger':'Fjernede godkendelse', {role:'admin', target:x?.email||x?.label||id}); AD.users=null; toast(ok?'Bruger godkendt ✓':'Godkendelse fjernet'); render(false); break }
     case 'admrefresh': AD.logs=[]; AD.more=true; AD.users=null; render(false); break;
     case 'admmore': { const last = AD.logs.at(-1); const page = await D.query('logs',{order:'ts',dir:'desc',lim:100,after:last?.ts}); AD.logs.push(...page); AD.more = page.length===100; render(false); break }
     case 'admrole': AD.role=v; render(false); break;
