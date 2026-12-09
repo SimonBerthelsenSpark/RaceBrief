@@ -1,10 +1,84 @@
 rules_version = '2';
-// DEMO-regler: alle kan læse og skrive de fire samlinger RaceBrief bruger.
-// Fint til en demo – før rigtig brug bør der på login (fx Firebase Auth) og strammes op.
+
+// RaceBrief – sikkerhedsregler
+//
+//  admins/{email}                 Admin-konti (oprettes manuelt i konsollen)
+//  teams/demo/...                 Demo-holdet: åbent for alle, adskilt fra rigtige hold
+//  teams/{teamId}                 Rigtigt hold – ejes af DS'er i dsUids
+//  teams/{teamId}/races|riders|briefs   DS skriver, holdets ryttere læser
+//  teams/{teamId}/entries         Rytterens svar: kun rytteren selv og DS
+//  teams/{teamId}/codes/{riderId} Personlig login-kode pr. rytter – kun DS
+//  teams/{teamId}/members/{uid}   Enhed logget ind som rytter (via personligt link)
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{col}/{docId} {
-      allow read, write: if col in ['races', 'riders', 'briefs', 'entries'];
+
+    function signedIn()   { return request.auth != null; }
+    function isPassword() { return signedIn() && request.auth.token.firebase.sign_in_provider == 'password'; }
+    function isAdmin() {
+      return isPassword() && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+    function teamPath(t)   { return /databases/$(database)/documents/teams/$(t); }
+    function isDS(t) {
+      return isPassword() && exists(teamPath(t)) && request.auth.uid in get(teamPath(t)).data.dsUids;
+    }
+    function memberPath(t) { return /databases/$(database)/documents/teams/$(t)/members/$(request.auth.uid); }
+    function isMember(t)   { return signedIn() && exists(memberPath(t)); }
+    function myRider(t)    { return get(memberPath(t)).data.riderId; }
+
+    // ---------- Admin ----------
+    match /admins/{email} {
+      allow read: if isPassword() && request.auth.token.email.lower() == email;
+      allow write: if false; // kun via Firebase-konsollen
+    }
+
+    // ---------- Hold ----------
+    match /teams/{t} {
+      allow read: if t == 'demo'
+                  || isAdmin()
+                  || (isPassword() && request.auth.uid in resource.data.dsUids)
+                  || isMember(t);
+      allow create: if (t == 'demo' && isAdmin())
+                    || (t != 'demo' && isPassword() && request.resource.data.dsUids == [request.auth.uid]);
+      allow update: if (t == 'demo' && isAdmin())
+                    || (t != 'demo' && isPassword()
+                        && request.auth.uid in resource.data.dsUids
+                        && request.auth.uid in request.resource.data.dsUids);
+      allow delete: if t != 'demo' && isPassword() && request.auth.uid in resource.data.dsUids;
+
+      // Demo: alle må læse og skrive (det er en legeplads – admin nulstiller den)
+      match /{col}/{id} {
+        allow read, write: if t == 'demo' && col in ['races', 'riders', 'briefs', 'entries'];
+      }
+
+      // Rigtige hold
+      match /races/{id}  { allow read: if isDS(t) || isMember(t); allow write: if isDS(t); }
+      match /riders/{id} { allow read: if isDS(t) || isMember(t); allow write: if isDS(t); }
+      match /briefs/{id} { allow read: if isDS(t) || isMember(t); allow write: if isDS(t); }
+
+      match /entries/{id} {
+        allow read:   if isDS(t) || (isMember(t) && resource.data.riderId == myRider(t));
+        allow create: if isDS(t) || (isMember(t) && request.resource.data.riderId == myRider(t));
+        allow update: if isDS(t) || (isMember(t) && resource.data.riderId == myRider(t)
+                                                 && request.resource.data.riderId == myRider(t));
+        allow delete: if isDS(t);
+      }
+
+      match /codes/{riderId} {
+        allow read, write: if isDS(t);
+      }
+
+      match /members/{uid} {
+        allow read: if isDS(t) || (signedIn() && request.auth.uid == uid);
+        allow create: if signedIn() && request.auth.uid == uid && t != 'demo'
+          && request.resource.data.keys().hasOnly(['riderId', 'code', 'joinedAt'])
+          && exists(/databases/$(database)/documents/teams/$(t)/codes/$(request.resource.data.riderId))
+          && request.resource.data.code
+             == get(/databases/$(database)/documents/teams/$(t)/codes/$(request.resource.data.riderId)).data.code;
+        allow delete: if isDS(t) || (signedIn() && request.auth.uid == uid);
+        allow update: if false;
+      }
     }
   }
 }

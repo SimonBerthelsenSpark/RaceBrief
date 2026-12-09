@@ -1,22 +1,38 @@
-# RaceBrief – Team Kvickly Odder U19 (demo)
+# RaceBrief – løbsforberedelse & evaluering (U19)
 
-Løbsforberedelse & evaluering som mobilvenlig web-app. Én fil (`index.html`), Firestore som backend.
+Én fil (`index.html`) med Firebase (Auth + Firestore). Hostes på Netlify direkte fra dette repo.
 
-## Kom i gang (5 min)
-1. **Firebase-konsollen → Firestore Database → Create database** (projekt `racebrief-29dc4`, region fx `eur3`).
-2. **Firestore → Rules**: indsæt indholdet af `firestore.rules` og tryk *Publish*.
-3. **Netlify**: træk mappen ind på app.netlify.com/drop (eller dit eksisterende site).
-4. Åbn siden → **Admin** (nederst) → **Generér demodata**.
+## Roller
+| Rolle | Login | Kan |
+|---|---|---|
+| **Demo** | Intet | Prøve appen som rytter eller DS på demo-holdet (`teams/demo`) |
+| **DS** | E-mail + adgangskode | Oprette flere hold, ryttere og løb; skrive oplæg; se alle svar på egne hold |
+| **Rytter** | Personligt link fra DS | Se holdets oplæg; skrive eget fokus, refleksion og scores (kun synligt for rytteren selv og DS) |
+| **Admin** | E-mail + adgangskode + `admins/{email}` | Generere og slette demodata; se liste over hold (ikke rytternes svar) |
 
-Hvis Firestore ikke svarer (database ikke oprettet / regler ikke publiceret), kører appen automatisk lokalt i browseren og viser et gult banner. Admin-siden viser fejlen.
+Demodata ligger kun i `teams/demo` og blandes aldrig med rigtige hold.
 
-## Samlinger
-- `races` – løb (navn, dato, sted, distance, profil, info)
-- `riders` – ryttere (startnummer, navn, type)
-- `briefs` – holdets oplæg + holdevaluering pr. løb (doc-id = løbs-id)
-- `entries` – rytterens fokus, pakkeliste, placering, refleksion og scores (doc-id = `løbsid__rytterid`)
+## Opsætning i Firebase (én gang)
+1. **Authentication → Sign-in method**: slå **Email/Password** og **Anonymous** til.
+2. **Authentication → Settings → Authorized domains**: tilføj dit Netlify-domæne (fx `racebrief.netlify.app`).
+3. **Firestore Database → Create database** (fx region `eur3`).
+4. **Firestore → Rules**: indsæt `firestore.rules` og tryk *Publish*.
+5. Åbn appen → **Log ind → Opret ny DS-konto** med din e-mail.
+6. **Firestore → Data → Start collection** `admins` → Document ID = din e-mail med små bogstaver → felt `role = "admin"`.
+7. Åbn `/#/admin` → **Generér demodata**.
+
+## Datastruktur
+```
+admins/{email}
+teams/{teamId}                 name, season, dsUids[], ownerEmail
+teams/{teamId}/races/{id}
+teams/{teamId}/riders/{id}
+teams/{teamId}/briefs/{raceId}       holdets oplæg + holdevaluering
+teams/{teamId}/entries/{raceId__riderId}  rytterens svar
+teams/{teamId}/codes/{riderId}       personlig login-kode (kun DS)
+teams/{teamId}/members/{uid}         enheder logget ind som rytter
+```
 
 ## Bemærk
-- Løbsdatoer for 2027 er *forventede* og markeret i appen – tjek DCU's løbskalender.
-- Demodata bruger holdets rigtige navne, men placeringer, refleksioner og scores er opdigtede.
-- Reglerne er åbne (demo). Tilføj login før rigtige ryttere bruger den.
+- Løbsdatoer for 2027 er *forventede* – tjek DCU's løbskalender.
+- Demodata bruger holdets navne, men placeringer, refleksioner og scores er opdigtede.

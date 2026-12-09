@@ -177,7 +177,8 @@ textarea:focus,input:focus,select:focus{border-color:var(--ink);background:#fff}
 .foot a{font-weight:600}
 .banner{background:#fff3bf;color:#5c4700;font-size:13px;padding:10px 0}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:var(--asphalt);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;z-index:60;transition:transform .25s;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:90vw}
-.toast.show{transform:translateX(-50%) translateY(0)}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.toast:not(.show){opacity:0;pointer-events:none}
 .modalbg{position:fixed;inset:0;background:rgba(18,20,24,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
 .modal{background:var(--paper);width:100%;max-width:560px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto;animation:up .2s}
 @media(min-width:600px){.modalbg{align-items:center}.modal{border-radius:22px}}
@@ -195,6 +196,30 @@ textarea:focus,input:focus,select:focus{border-color:var(--ink);background:#fff}
 .mytask small{display:block;font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:1px;opacity:.7}
 hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 @media(max-width:380px){.hero h1{font-size:46px}.rolecard h3{font-size:20px}.ks{grid-template-columns:30px 64px 1fr 28px;gap:6px}}
+
+/* ---- v2: forside, login, demo ---- */
+.frontbtns{display:grid;gap:12px;margin-top:-36px;position:relative;z-index:2}
+.bigbtn{display:flex;align-items:center;gap:16px;border:0;border-radius:20px;padding:20px 18px;text-align:left;text-decoration:none;box-shadow:var(--shadow);background:#fff;color:var(--ink)}
+.bigbtn .ico{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center}
+.bigbtn b{display:block;font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:28px;line-height:1}
+.bigbtn small{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+.bigbtn .go{margin-left:auto;font-family:var(--cond);font-weight:800;font-size:26px;color:#c9c4b8}
+.bigbtn.demo .ico{background:#fde8e7;color:var(--red)}
+.bigbtn.login .ico{background:var(--asphalt);color:#fff}
+.demobar{background:repeating-linear-gradient(135deg,#ffd200 0 14px,#f5c800 14px 28px);color:var(--ink);font-size:13px;font-weight:700;padding:8px 0}
+.demobar .wrap{display:flex;gap:8px;align-items:center}
+.authcard{background:#fff;border-radius:20px;box-shadow:var(--shadow);padding:20px 18px;margin-top:-36px;position:relative;z-index:2}
+.err{background:#fde8e7;color:var(--red2);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;margin-top:12px}
+.ok{background:#e2f6ec;color:#0e7a47;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;margin-top:12px}
+.linkbtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;font-size:14px}
+.teamcard{display:flex;align-items:center;gap:14px;background:#fff;border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-bottom:10px;text-decoration:none}
+.teamcard .jersey{flex:none;width:48px;height:48px;border-radius:12px;background:var(--red);color:#fff;display:grid;place-items:center;font-family:var(--cond);font-weight:800;font-size:22px}
+.teamcard b{font-size:17px} .teamcard small{display:block;color:var(--muted);font-size:13px}
+.ridermgr{display:grid;grid-template-columns:64px 1fr;gap:8px}
+.mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+code{background:#efece5;border-radius:6px;padding:1px 6px;font-size:13px}
+ol.steps{padding-left:20px;margin:8px 0}
+ol.steps li{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -213,91 +238,103 @@ const firebaseConfig = {
   appId: "1:361754190951:web:a9495136b82e76eedca0c2",
   measurementId: "G-K2VYQ4EGMN"
 };
-const TEAM = 'Team Kvickly Odder U19';
-const COLS = ['races','riders','briefs','entries'];
+const DEMO_TEAM = 'demo';
+const DEMO_NAME = 'Team Kvickly Odder U19';
+const TEAM_COLS = ['races','riders','briefs','entries','codes','members'];
 
-/* ===================== Store (Firestore + lokal fallback) ===================== */
-let store, mode = 'firestore', storeErr = '';
-const timeout = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('Timeout – Firestore svarede ikke')), ms))]);
-
-const localStore = {
-  _get(c){ try{ return JSON.parse(localStorage.getItem('racebrief:'+c)||'{}') }catch{ return {} } },
-  _set(c,v){ try{ localStorage.setItem('racebrief:'+c, JSON.stringify(v)) }catch{} },
-  async all(c){ const m=this._get(c); return Object.entries(m).map(([id,d])=>({id,...d})) },
-  async put(c,id,data){ const m=this._get(c); m[id]={...(m[id]||{}),...data}; this._set(c,m) },
-  async del(c,id){ const m=this._get(c); delete m[id]; this._set(c,m) },
-  async bulk(ops){ for(const o of ops){ o.type==='del' ? await this.del(o.c,o.id) : await this.put(o.c,o.id,o.data) } }
-};
-
-async function initStore(){
-  try{
-    const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`);
-    const fs = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore.js`);
-    const app = initializeApp(firebaseConfig);
-    const db = fs.getFirestore(app);
-    const s = {
-      async all(c){ const snap = await fs.getDocs(fs.collection(db,c)); return snap.docs.map(d=>({id:d.id,...d.data()})) },
-      async put(c,id,data){ await fs.setDoc(fs.doc(db,c,id), data, {merge:true}) },
-      async del(c,id){ await fs.deleteDoc(fs.doc(db,c,id)) },
-      async bulk(ops){
-        for(let i=0;i<ops.length;i+=400){
-          const b = fs.writeBatch(db);
-          ops.slice(i,i+400).forEach(o => o.type==='del' ? b.delete(fs.doc(db,o.c,o.id)) : b.set(fs.doc(db,o.c,o.id), o.data, {merge:true}));
-          await b.commit();
-        }
-      }
-    };
-    await timeout(s.all('riders'), 8000);
-    store = s; mode = 'firestore';
-  }catch(e){
-    console.warn('Firestore utilgængelig – kører lokalt', e);
-    storeErr = e?.message || String(e);
-    store = localStore; mode = 'local';
-  }
+/* ===================== Firebase ===================== */
+let fb = {}, db, auth, fbErr = '';
+async function initFirebase(){
+  const appM = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app.js`);
+  const fs = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-firestore.js`);
+  const au = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-auth.js`);
+  fb = {...fs, ...au};
+  const app = appM.initializeApp(firebaseConfig);
+  db = fs.getFirestore(app); auth = au.getAuth(app);
+  await new Promise(res => { const un = au.onAuthStateChanged(auth, () => { un(); res() }) });
 }
+const D = {
+  async get(p){ const s = await fb.getDoc(fb.doc(db,p)); return s.exists() ? {id:s.id, ...s.data()} : null },
+  async list(p, w){ const ref = fb.collection(db,p); const q = w ? fb.query(ref, fb.where(...w)) : ref; const s = await fb.getDocs(q); return s.docs.map(d=>({id:d.id, ...d.data()})) },
+  async set(p, data){ await fb.setDoc(fb.doc(db,p), data, {merge:true}) },
+  async del(p){ await fb.deleteDoc(fb.doc(db,p)) },
+  async batch(ops){
+    for(let i=0;i<ops.length;i+=400){
+      const b = fb.writeBatch(db);
+      ops.slice(i,i+400).forEach(o => o.del ? b.delete(fb.doc(db,o.path)) : b.set(fb.doc(db,o.path), o.data, {merge:true}));
+      await b.commit();
+    }
+  }
+};
+const user = () => auth?.currentUser || null;
+const isDSUser = () => !!(user() && !user().isAnonymous);
+const rid = (n=20) => { const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; const r=crypto.getRandomValues(new Uint8Array(n)); return [...r].map(x=>a[x%a.length]).join('') };
 
-/* ===================== State ===================== */
-const S = { races:[], riders:[], briefs:{}, entries:{} };
-async function loadAll(){
-  const [races, riders, briefs, entries] = await Promise.all(COLS.map(c => store.all(c)));
-  S.races = races.sort((a,b)=> (a.date||'').localeCompare(b.date||''));
-  S.riders = riders.sort((a,b)=> (a.bib||99)-(b.bib||99));
+/* ===================== Local session ===================== */
+const LS = {
+  get(k,d){ try{ return JSON.parse(localStorage.getItem('racebrief:'+k)) ?? d }catch{ return d } },
+  set(k,v){ try{ localStorage.setItem('racebrief:'+k, JSON.stringify(v)) }catch{} }
+};
+const memberships = () => LS.get('memberships', []);
+const membership = tid => memberships().find(m=>m.teamId===tid);
+
+/* ===================== State & context ===================== */
+let ctx = null; // {teamId, demo, role:'rider'|'ds', riderId}
+const S = { team:null, races:[], riders:[], briefs:{}, entries:{}, codes:{}, members:[] };
+const ui = { tab:{} };
+const tpath = (c=ctx) => `teams/${c.teamId}`;
+const ctxKey = c => c ? [c.teamId,c.role,c.riderId||''].join('|') : '';
+async function useCtx(c, reload){
+  const changed = ctxKey(c) !== ctxKey(ctx); ctx = c;
+  if(!changed && !reload) return;
+  const tp = tpath(c); const dsReal = c.role==='ds' && !c.demo;
+  const [team, races, riders, briefs, entries, codes, members] = await Promise.all([
+    D.get(tp), D.list(tp+'/races'), D.list(tp+'/riders'), D.list(tp+'/briefs'),
+    (c.role==='ds' || c.demo) ? D.list(tp+'/entries') : D.list(tp+'/entries', ['riderId','==',c.riderId]),
+    dsReal ? D.list(tp+'/codes') : [], dsReal ? D.list(tp+'/members') : []
+  ]);
+  S.team = team || (c.demo ? {name:DEMO_NAME} : null);
+  S.races = races.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  S.riders = riders.sort((a,b)=>(a.bib||99)-(b.bib||99));
   S.briefs = Object.fromEntries(briefs.map(b=>[b.id,b]));
   S.entries = Object.fromEntries(entries.map(e=>[e.id,e]));
+  S.codes = Object.fromEntries(codes.map(x=>[x.id,x.code]));
+  S.members = members;
 }
-const sess = {
-  get(){ try{ return JSON.parse(localStorage.getItem('racebrief:session')||'{}') }catch{ return {} } },
-  set(v){ try{ localStorage.setItem('racebrief:session', JSON.stringify({...this.get(),...v})) }catch{} }
+const teamName = () => S.team?.name || DEMO_NAME;
+const L = {
+  rHome: () => ctx.demo ? `#/demo/rytter/${ctx.riderId}` : `#/t/${ctx.teamId}/r`,
+  rRace: id => L.rHome()+'/'+id,
+  dHome: () => ctx.demo ? '#/demo/ds' : `#/t/${ctx.teamId}`,
+  dRace: id => ctx.demo ? `#/demo/ds/${id}` : `#/t/${ctx.teamId}/l/${id}`
 };
-const ui = { tab:{} };
 
 /* ===================== Save helpers ===================== */
 const pending = {}; let saveTimer = null;
+function docPath(col,id){ return col==='team' ? tpath() : `${tpath()}/${col}/${id}` }
 function baseFor(col,id){
   if(col==='entries'){ const [raceId,riderId]=id.split('__'); return {raceId,riderId} }
   if(col==='briefs') return {raceId:id};
   return {};
 }
 function docObj(col,id){
+  if(col==='team') return S.team || (S.team={});
   if(col==='races') return S.races.find(r=>r.id===id) || {};
   if(col==='riders') return S.riders.find(r=>r.id===id) || {};
   const m = S[col]; if(!m[id]) m[id] = {id, ...baseFor(col,id)}; return m[id];
 }
-function setDot(cls){ const d=document.querySelector('.savedot'); if(d){ d.className='savedot '+cls } }
+function setDot(cls){ const d=document.querySelector('.savedot'); if(d) d.className='savedot '+cls }
 function queueSave(col,id,patch){
-  const k = col+'|'+id; pending[k] = {...(pending[k]||{}), ...patch};
+  const k = docPath(col,id); pending[k] = {data:{...(pending[k]?.data||{}), ...patch}, base:baseFor(col,id)};
   setDot('saving'); clearTimeout(saveTimer); saveTimer = setTimeout(flushAll, 600);
 }
 async function flushAll(){
   clearTimeout(saveTimer);
   const keys = Object.keys(pending); if(!keys.length) return;
   try{
-    await Promise.all(keys.map(k=>{
-      const [col,id] = k.split('|'); const data = {...baseFor(col,id), ...pending[k], updatedAt:Date.now()}; delete pending[k];
-      return store.put(col,id,data);
-    }));
+    await Promise.all(keys.map(k=>{ const p=pending[k]; delete pending[k]; return D.set(k, {...p.base, ...p.data, updatedAt:Date.now()}) }));
     setDot('ok');
-  }catch(e){ console.error(e); toast('Kunne ikke gemme: '+(e.message||e)); setDot('') }
+  }catch(e){ console.error(e); toast('Kunne ikke gemme: '+fbMsg(e)); setDot('') }
 }
 function setField(col,id,f,v){ docObj(col,id)[f]=v; queueSave(col,id,{[f]:v}) }
 async function saveNow(col,id,patch){ Object.assign(docObj(col,id),patch); queueSave(col,id,patch); await flushAll() }
@@ -320,11 +357,21 @@ const race = id => S.races.find(r=>r.id===id);
 const entry = (raceId,riderId) => S.entries[raceId+'__'+riderId] || {};
 const brief = raceId => S.briefs[raceId] || {};
 const nextRace = () => S.races.find(r=>!isPast(r));
-function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2400) }
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600) }
 function hashStr(s){ let h=2166136261; for(const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619) } return h>>>0 }
 function rng(seed){ return ()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296 } }
 const slug = s => s.toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const avg = a => { const v=a.filter(x=>typeof x==='number'&&!isNaN(x)); return v.length? v.reduce((s,x)=>s+x,0)/v.length : null };
+const appUrl = () => location.origin + location.pathname;
+function fbMsg(e){
+  const c = e?.code || '';
+  const m = {
+    'auth/invalid-credential':'Forkert e-mail eller adgangskode.','auth/wrong-password':'Forkert e-mail eller adgangskode.','auth/user-not-found':'Der findes ingen konto med den e-mail.',
+    'auth/email-already-in-use':'Der findes allerede en konto med den e-mail – log ind i stedet.','auth/weak-password':'Adgangskoden skal være mindst 6 tegn.',
+    'auth/invalid-email':'E-mailen ser forkert ud.','auth/too-many-requests':'For mange forsøg – vent lidt og prøv igen.','auth/operation-not-allowed':'Login-metoden er ikke slået til i Firebase (se opsætning).',
+    'auth/admin-restricted-operation':'Anonymt login er ikke slået til i Firebase (se opsætning).','permission-denied':'Ingen adgang (Firestore-regler).','unavailable':'Kan ikke få forbindelse til Firestore.'
+  }; return m[c] || e?.message || String(e);
+}
 
 /* ===================== Static content ===================== */
 const PROFILES = ['Fladt','Kuperet','Bakket','Enkeltstart','Etapeløb'];
@@ -332,11 +379,23 @@ const KS_TYPES = [['🌬️','Sidevind'],['🛣️','Smal vej'],['⛰️','Bakke
 const TASKS = ['Dække udbrud','Hente dunke','Køre finale','Lead-out','Positionering før nøglepunkt','Sidde på hjul for kaptajnen','Gå med i udbrud','Kør frit / på chancen'];
 const FOCUS_SUGGEST = ['Sidde i top 20 før sidevind','Spise og drikke hver 20. min','Holde hovedet koldt i finalen','Turde gå med i et udbrud','Kommunikere mere i feltet','Køre en jævn enkeltstart – ikke åbne for hårdt'];
 const CHECK = [['licens','Licens & startnummer'],['chip','Transponder/chip monteret'],['hjelm','Hjelm, sko & briller'],['dunke','Dunke fyldt (2+)'],['energi','Energi: gel/barer i lommen'],['hjul','Reservehjul afleveret i bil'],['gear','Udveksling tjekket (juniorregler)'],['toej','Regntøj / vest efter vejret']];
+const EST = 'Forventet dato – tjek DCU’s løbskalender';
+const CAL_2027 = [
+  {id:'meldgaard-2027',name:'Meldgaardløbet',short:'Meldgaard',date:'2027-04-04',location:'',profile:['Fladt'],distance:'',dateNote:EST,info:'Sæsonens første nationale juniorløb – første test af formen efter vinteren.'},
+  {id:'ordrup-2027',name:'Quooker Race – Ordrup CC',short:'Ordrup',date:'2027-04-25',location:'Ordrup / Nordsjælland',profile:['Kuperet'],distance:'',dateNote:EST},
+  {id:'himmelfart-2027',name:'Tour de Himmelfart',short:'Himmelfart',date:'2027-05-06',endDate:'2027-05-09',location:'',profile:['Etapeløb'],distance:'',dateNote:'Kristi Himmelfart 2027 er 6. maj – tjek etapeplan i indbydelsen',info:'Etapeløb over Kristi Himmelfartsferien. Restitution, mad og søvn mellem etaperne er en del af taktikken.'},
+  {id:'bording-2027',name:'Bording Cup – Kolding',short:'Bording',date:'2027-06-13',location:'Kolding',profile:['Kuperet'],distance:'',dateNote:EST},
+  {id:'dm-tt-2027',name:'DM Enkeltstart U19',short:'DM ITT',date:'2027-06-24',location:'Aarhus',profile:['Enkeltstart'],distance:'',dateNote:'DM 2027 afholdes i Aarhus – endelig dato følger'},
+  {id:'dm-rr-2027',name:'DM Linjeløb U19',short:'DM',date:'2027-06-27',location:'Aarhus',profile:['Kuperet'],distance:'',dateNote:'DM 2027 afholdes i Aarhus – endelig dato følger'},
+  {id:'odder-2027',name:'Kvickly Odder Løb',short:'Odder',date:'2027-09-05',location:'Odder',profile:['Kuperet'],distance:'',dateNote:EST,info:'Hjemmeløbet for Kvickly Odder.'}
+];
 
 /* ===================== Icons & graphics ===================== */
 const I = {
   bike:`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M15 6h2l1.5 11M5.5 17 9 9h7M9 9l3.5 8h6"/></svg>`,
   flag:`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4M4 4h13l-2 4 2 4H4"/></svg>`,
+  lock:`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+  play:`<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`,
   gear:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
   logo:`<svg width="28" height="28" viewBox="0 0 64 64"><path d="M8 44 L22 24 L32 36 L42 18 L56 44" fill="none" stroke="#e2231a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>`
 };
@@ -359,86 +418,161 @@ function elevSvg(r, h=76){
 
 /* ===================== Layout ===================== */
 function topbar(){
-  const s = sess.get(); let pill = '';
-  if(s.role==='rytter' && rider(s.riderId)){ const r=rider(s.riderId); pill = `#${r.bib} ${esc(r.name.split(' ')[0])}` }
-  else if(s.role==='kaptajn') pill = 'DS';
+  let pill = '';
+  if(ctx && ctx.role==='rider' && rider(ctx.riderId)){ const r=rider(ctx.riderId); pill = `#${esc(r.bib)} ${esc(r.name.split(' ')[0])}` }
+  else if(ctx && ctx.role==='ds') pill = 'DS';
   return `<header class="top"><div class="wrap">
-    <a class="logo" href="#/">${I.logo}Race<b>Brief</b></a><div class="sp"></div>
+    <a class="logo" href="#/" data-act="front">${I.logo}Race<b>Brief</b></a><div class="sp"></div>
     <span class="savedot" title="Gem-status"></span>
-    ${pill ? `<button class="rolepill" data-act="home">${pill}<span class="sw">Skift</span></button>` : ''}
+    ${pill ? `<a class="rolepill" href="#/" data-act="front" style="text-decoration:none">${pill}<span class="sw">Forside</span></a>` : ''}
   </div></header><div class="stripe"></div>
-  ${mode==='local' ? `<div class="banner"><div class="wrap">⚠️ Firestore svarer ikke – data gemmes lokalt i browseren. <a href="#/admin">Se hvorfor</a></div></div>` : ''}`;
+  ${ctx?.demo ? `<div class="demobar"><div class="wrap">▶ DEMO · ${esc(DEMO_NAME)} – data deles med alle der tester</div></div>` : ''}`;
 }
-const foot = () => `<div class="foot wrap">${TEAM} · RaceBrief demo<br><a href="#/">Forside</a> · <a href="#/admin">Admin</a></div>`;
-const homeFab = () => `<a class="fab" href="#/" data-act="home">↺ Skift rolle</a>`;
-const emptyData = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Ingen data endnu</h3><p class="muted small">Gå til admin og generér demodata – så får du løb, ryttere og udfyldte eksempler.</p><a class="btn red" href="#/admin">Åbn admin</a></div>`;
+const plainTop = () => { ctx = null; return topbar() };
+const foot = () => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="#/">Forside</a> · <a href="#/admin">Admin</a></div>`;
+const homeFab = () => ctx?.demo ? `<a class="fab" href="#/demo">↺ Skift rolle</a>` : `<a class="fab" href="#/">⌂ Forside</a>`;
+const emptyDemo = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Demoen er tom</h3><p class="muted small">Admin skal generere demodata først.</p><a class="btn red" href="#/admin">Til admin</a></div>`;
+const heroSmall = (kicker, title, sub='') => `<section class="hero" style="padding-bottom:58px"><div class="chev">›››</div><div class="wrap"><div class="kicker">${kicker}</div><h1 style="font-size:44px">${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
 
 function raceRow(r, href, extraTags=''){
   const d = toDate(r.date);
   return `<a class="race ${isPast(r)?'past':''}" href="${href}">
     <div class="date"><b>${d.getDate()}</b><i>${d.toLocaleDateString('da-DK',{month:'short'}).replace('.','')}</i></div>
     <div class="grow"><h4>${esc(r.name)}</h4>
-      <div class="meta">${esc(r.location||'')}${r.distance?` · ${esc(r.distance)} km`:''}${r.endDate?` · til ${fmt(r.endDate,{day:'numeric',month:'short'})}`:''}</div>
+      <div class="meta">${[r.location, r.distance?r.distance+' km':'', r.endDate?'til '+fmt(r.endDate,{day:'numeric',month:'short'}):''].filter(Boolean).map(esc).join(' · ')}</div>
       <div class="tags">${(r.profile||[]).map(p=>`<span class="tag">${esc(p)}</span>`).join('')}${r.home?'<span class="tag red">Hjemmeløb</span>':''}${extraTags}</div></div>
     <span class="arrow">›</span></a>`;
 }
 
-/* ===================== Views ===================== */
-function vHome(){
-  const n = nextRace();
-  return `${topbar()}
+/* ===================== Front, login, teams ===================== */
+function vFront(){
+  const u = user(); const ms = memberships();
+  const loginBtn = isDSUser()
+    ? `<a class="bigbtn login" href="#/hold"><div class="ico">${I.flag}</div><div><b>Mine hold</b><small>Logget ind som ${esc(u.email)}</small></div><span class="go">›</span></a>`
+    : `<a class="bigbtn login" href="#/login"><div class="ico">${I.lock}</div><div><b>Log ind</b><small>DS: hold, ryttere og løb · Rytter: brug dit link</small></div><span class="go">›</span></a>`;
+  return `${plainTop()}
   <section class="hero"><div class="chev">›››</div><div class="wrap">
-    <div class="kicker">${TEAM} · Sæson 2027</div>
+    <div class="kicker">Løbsforberedelse & evaluering · U19</div>
     <h1>Klar til<br><em>start?</em></h1>
-    <p>Løbsforberedelse og evaluering – fra holdmødet før start til refleksionen efter målstregen.</p>
+    <p>Fra holdmødet før start til refleksionen efter målstregen – samlet ét sted, lige i lommen.</p>
   </div><div class="road"></div></section>
   <div class="wrap">
-    <div class="roles">
-      <button class="rolecard r" data-act="role" data-role="rytter"><span class="go">›</span><div class="ico">${I.bike}</div><h3>Rytter</h3><p>Se holdets plan, sæt dit fokus og reflektér efter løbet</p></button>
-      <button class="rolecard c" data-act="role" data-role="kaptajn"><span class="go">›</span><div class="ico">${I.flag}</div><h3>DS</h3><p>Sportsdirektør – lav oplægget, fordel opgaver og saml evalueringen</p></button>
+    <div class="frontbtns">
+      <a class="bigbtn demo" href="#/demo"><div class="ico">${I.play}</div><div><b>Prøv demoen</b><small>Test som rytter eller DS – uden login</small></div><span class="go">›</span></a>
+      ${loginBtn}
     </div>
-    ${n ? `<div class="sec"><div class="sech"><h2>Næste løb</h2>${countdown(n)}</div>
-      <div class="callout"><div class="kicker">${fmt(n.date,{weekday:'long',day:'numeric',month:'long'})}</div><h3>${esc(n.name)}</h3>
-      <div class="small" style="color:#b9bdc8">${esc(n.location||'')}${n.distance?` · ${esc(n.distance)} km`:''}</div>${elevSvg(n,56)}</div></div>`
-      : (S.races.length ? '' : `<div class="sec">${emptyData()}</div>`)}
+    ${ms.length ? `<div class="sec"><div class="sech"><h2>Fortsæt som rytter</h2></div>${ms.map(m=>`<a class="teamcard" href="#/t/${esc(m.teamId)}/r"><div class="bib" style="width:48px;height:42px;font-size:22px">${esc(m.bib||'')}</div><div class="grow"><b>${esc(m.riderName||'Rytter')}</b><small>${esc(m.teamName||'')}</small></div><span class="arrow">›</span></a>`).join('')}</div>` : ''}
     <div class="sec"><div class="sech"><h2>Sådan virker det</h2></div>
-      <div class="card small"><b>1 · Før løbet</b> – DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet.</div></div>
+      <div class="card small"><b>1 · Før løbet</b> – DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet.<hr class="d"><b>🔒 Privat</b> – rytterne logger ind via deres personlige link og ser kun deres egne svar og holdets oplæg.</div></div>
   </div>${foot()}`;
 }
 
+function vDemoPick(){
+  ctx = {teamId:DEMO_TEAM, demo:true, role:null};
+  return `${topbar()}${heroSmall('Demo · '+esc(DEMO_NAME),'Vælg <em>rolle</em>','Prøv appen fra begge sider. Du kan altid komme tilbage hertil og skifte.')}
+  <div class="wrap"><div class="roles">
+    <a class="rolecard r" href="#/demo/rytter" style="text-decoration:none;color:inherit"><span class="go">›</span><div class="ico">${I.bike}</div><h3>Rytter</h3><p>Se holdets plan, sæt dit fokus og reflektér efter løbet</p></a>
+    <a class="rolecard c" href="#/demo/ds" style="text-decoration:none;color:inherit"><span class="go">›</span><div class="ico">${I.flag}</div><h3>DS</h3><p>Sportsdirektør – lav oplægget, fordel opgaver og saml evalueringen</p></a>
+  </div>
+  <p class="small muted" style="text-align:center;margin-top:18px"><a href="#/">‹ Tilbage til forsiden</a></p></div>${foot()}`;
+}
+
+function vLogin(q){
+  const next = q.get('next') || '#/hold'; const tab = ui.loginTab || 'ds';
+  const ds = `
+    <label class="lbl" style="margin-top:4px">E-mail</label><input type="text" inputmode="email" autocomplete="email" id="le" placeholder="ds@klub.dk">
+    <label class="lbl">Adgangskode</label><input type="password" autocomplete="current-password" id="lp" placeholder="Mindst 6 tegn">
+    <div id="lmsg"></div>
+    <button class="btn red block" style="margin-top:14px" data-act="login" data-next="${esc(next)}">Log ind</button>
+    <button class="btn ghost block" style="margin-top:8px" data-act="signup" data-next="${esc(next)}">Opret ny DS-konto</button>
+    <p style="text-align:center;margin:14px 0 0"><button class="linkbtn" data-act="reset">Glemt adgangskode?</button></p>`;
+  const rd = `
+    <p class="small" style="margin-top:4px">Som rytter logger du ind med <b>dit personlige link</b>, som du har fået af din DS. Åbn linket på din telefon – så husker appen dig.</p>
+    <label class="lbl">Har du linket? Indsæt det her</label><input type="text" id="jl" placeholder="https://…#/join/…">
+    <div id="lmsg"></div>
+    <button class="btn red block" style="margin-top:12px" data-act="pastelink">Fortsæt</button>`;
+  return `${plainTop()}${heroSmall('RaceBrief','Log <em>ind</em>')}
+  <div class="wrap"><div class="authcard">
+    <div class="tabs" style="margin-top:0"><button class="${tab==='ds'?'on':''}" data-act="logintab" data-v="ds">Jeg er DS</button><button class="${tab==='rider'?'on':''}" data-act="logintab" data-v="rider">Jeg er rytter</button></div>
+    ${tab==='ds'?ds:rd}
+  </div><p class="small muted" style="text-align:center;margin-top:18px"><a href="#/">‹ Forside</a></p></div>${foot()}`;
+}
+
+async function vMyTeams(){
+  const u = user();
+  const teams = (await D.list('teams', ['dsUids','array-contains',u.uid])).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const isAdm = await isAdmin();
+  return `${plainTop()}${heroSmall('Logget ind som '+esc(u.email),'Mine <em>hold</em>')}
+  <div class="wrap"><div class="authcard">
+    ${teams.length ? teams.map(t=>`<a class="teamcard" style="box-shadow:none;border:1.5px solid var(--line)" href="#/t/${t.id}"><div class="jersey">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div><div class="grow"><b>${esc(t.name)}</b><small>Sæson ${esc(t.season||'')}</small></div><span class="arrow">›</span></a>`).join('') : '<p class="muted" style="margin-top:0">Du har ingen hold endnu – opret dit første herunder.</p>'}
+    <hr class="d"><b>Opret nyt hold</b>
+    <label class="lbl">Holdnavn</label><input type="text" id="tn" placeholder="fx Team Kvickly Odder U19">
+    <label class="lbl">Sæson</label><input type="text" id="ts" value="${new Date().getMonth()>=9 ? new Date().getFullYear()+1 : new Date().getFullYear()}">
+    <button class="btn red block" style="margin-top:12px" data-act="newteam">+ Opret hold</button>
+  </div>
+  <div class="row" style="gap:8px;margin-top:16px">${isAdm?`<a class="btn ghost grow" href="#/admin">${I.gear} Admin</a>`:''}<button class="btn ghost grow" data-act="logout">Log ud</button></div>
+  </div>${foot()}`;
+}
+
+async function vJoin(tid, riderId, code){
+  try{
+    if(!user()) await fb.signInAnonymously(auth);
+    const u = user(); const mp = `teams/${tid}/members/${u.uid}`;
+    const existing = await D.get(mp).catch(()=>null);
+    if(existing && existing.riderId !== riderId) await D.del(mp);
+    if(!existing || existing.riderId !== riderId) await fb.setDoc(fb.doc(db,mp), {riderId, code, joinedAt:Date.now()});
+    const [team, r] = await Promise.all([D.get(`teams/${tid}`), D.get(`teams/${tid}/riders/${riderId}`)]);
+    const ms = memberships().filter(m=>m.teamId!==tid);
+    ms.push({teamId:tid, riderId, teamName:team?.name||'', riderName:r?.name||'', bib:r?.bib||''}); LS.set('memberships', ms);
+    location.replace(`#/t/${tid}/r`); return '<div class="loading"><div class="wheel"></div>Logger ind…</div>';
+  }catch(e){
+    console.error(e);
+    return `${plainTop()}${heroSmall('Rytter-login','Linket <em>virker ikke</em>')}<div class="wrap"><div class="authcard"><p>Vi kunne ikke logge dig ind med dette link. Det kan være nulstillet af din DS – bed om et nyt.</p><p class="small muted">${esc(fbMsg(e))}</p><a class="btn block" href="#/">Til forsiden</a></div></div>`;
+  }
+}
+
+function vNoAccess(kind){
+  return `${plainTop()}${heroSmall('RaceBrief','Ingen <em>adgang</em>')}<div class="wrap"><div class="authcard">
+    ${kind==='rider' ? '<p>Denne enhed er ikke logget ind som rytter på holdet. Åbn dit personlige link fra din DS igen.</p>' : '<p>Du er ikke DS på dette hold. Log ind med den konto, der oprettede holdet.</p>'}
+    <a class="btn block" href="#/">Til forsiden</a></div></div>${foot()}`;
+}
+
+/* ===================== Rider views ===================== */
 function vRiderPick(){
-  return `${topbar()}<div class="wrap"><div class="sec"><a class="back" style="color:var(--muted)" href="#/">‹ Forside</a>
+  return `${topbar()}<div class="wrap"><div class="sec"><a class="back" style="color:var(--muted)" href="#/demo">‹ Skift rolle</a>
     <div class="sech" style="margin-top:10px"><h2>Hvem er du?</h2><small>Vælg dit startnummer</small></div>
-    ${S.riders.length ? `<div class="bibgrid">${S.riders.map(r=>`<button class="ridercard" data-act="pickrider" data-id="${r.id}"><div class="bib">${esc(r.bib)}</div><div><b>${esc(r.name)}</b><small>${esc(r.type||'')}</small></div></button>`).join('')}</div>` : emptyData()}
+    ${S.riders.length ? `<div class="bibgrid">${S.riders.map(r=>`<a class="ridercard" style="text-decoration:none;color:inherit" href="#/demo/rytter/${r.id}"><div class="bib">${esc(r.bib)}</div><div><b>${esc(r.name)}</b><small>${esc(r.type||'')}</small></div></a>`).join('')}</div>` : emptyDemo()}
   </div></div>${foot()}`;
 }
 
-function riderStatusTags(r, rid){
-  const e = entry(r.id, rid); const tags=[];
+function riderStatusTags(r, me){
+  const e = entry(r.id, me); const tags=[];
   if(isPast(r)){ tags.push(e.refl1||e.refl3 ? '<span class="tag green">✓ Refleksion</span>' : '<span class="tag yellow">Mangler refleksion</span>') }
   else { tags.push(e.focus ? '<span class="tag green">✓ Fokus sat</span>' : '<span class="tag">Fokus mangler</span>');
-    const t = (brief(r.id).roles||[]).find(x=>x.riderId===rid); if(t) tags.push(`<span class="tag dark">${esc(t.task)}</span>`) }
+    const t = (brief(r.id).roles||[]).find(x=>x.riderId===me); if(t) tags.push(`<span class="tag dark">${esc(t.task)}</span>`) }
   return tags.join('');
 }
 
-function vRiderHome(rid){
-  const me = rider(rid); if(!me) return vRiderPick();
+function vRiderHome(){
+  const me = rider(ctx.riderId); if(!me) return ctx.demo ? vRiderPick() : vNoAccess('rider');
+  const rid = me.id;
   const up = S.races.filter(r=>!isPast(r)), past = S.races.filter(isPast).reverse();
   const n = up[0]; const missing = past.filter(r=>{ const e=entry(r.id,rid); return !(e.refl1||e.refl3) });
   const mine = past.slice().reverse().map(r=>({r, v: Number(entry(r.id,rid).scoreOwn)||null})).filter(x=>x.v);
   let hero = '';
   if(n){ const b=brief(n.id); const t=(b.roles||[]).find(x=>x.riderId===rid); const e=entry(n.id,rid);
-    hero = `<a href="#/rytter/${rid}/${n.id}" style="text-decoration:none"><div class="callout red"><div class="row"><div class="kicker grow" style="color:#fff">Næste løb</div>${countdown(n)}</div>
+    hero = `<a href="${L.rRace(n.id)}" style="text-decoration:none"><div class="callout red"><div class="row"><div class="kicker grow" style="color:#fff">Næste løb</div>${countdown(n)}</div>
       <h3>${esc(n.name)}</h3><div class="small" style="opacity:.85">${fmt(n.date,{weekday:'long',day:'numeric',month:'long'})}${n.location?' · '+esc(n.location):''}</div>
       <div class="small" style="margin-top:10px;font-weight:600">${t?`🎯 Din opgave: ${esc(t.task)}`: b.goal ? '📋 Holdets plan er klar' : '⏳ Holdets plan kommer'} · ${e.focus?'✓ Fokus sat':'Sæt dit fokus ›'}</div></div></a>` }
   return `${topbar()}<div class="wrap"><div class="sec">
-    <div class="row" style="margin-bottom:14px"><div class="bib">${esc(me.bib)}</div><div class="grow"><div class="kicker" style="color:var(--red)">${esc(me.type||'Rytter')}</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:28px;line-height:1">Hej ${esc(me.name.split(' ')[0])}</h2></div></div>
+    <div class="row" style="margin-bottom:14px"><div class="bib">${esc(me.bib)}</div><div class="grow"><div class="kicker" style="color:var(--red)">${esc(teamName())}</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:28px;line-height:1">Hej ${esc(me.name.split(' ')[0])}</h2></div></div>
     ${hero}
-    ${missing.length ? `<a href="#/rytter/${rid}/${missing[0].id}?tab=efter" style="text-decoration:none"><div class="callout yellow"><div class="kicker">Husk</div><h3>${missing.length} løb mangler din refleksion</h3><div class="small">Start med ${esc(missing[0].name)} – det tager 3 minutter.</div></div></a>`:''}
+    ${missing.length ? `<a href="${L.rRace(missing[0].id)}?tab=efter" style="text-decoration:none"><div class="callout yellow"><div class="kicker">Husk</div><h3>${missing.length} løb mangler din refleksion</h3><div class="small">Start med ${esc(missing[0].name)} – det tager 3 minutter.</div></div></a>`:''}
+    ${!S.races.length ? '<div class="card small muted">Din DS har ikke lagt løb ind endnu.</div>':''}
   </div>
-  <div class="sec"><div class="sech"><h2>Kommende løb</h2><small>${up.length} løb</small></div>${up.map(r=>raceRow(r,`#/rytter/${rid}/${r.id}`,riderStatusTags(r,rid))).join('')||'<p class="empty">Ingen kommende løb.</p>'}</div>
+  ${up.length?`<div class="sec"><div class="sech"><h2>Kommende løb</h2><small>${up.length} løb</small></div>${up.map(r=>raceRow(r,L.rRace(r.id),riderStatusTags(r,rid))).join('')}</div>`:''}
   ${mine.length ? `<div class="sec"><div class="sech"><h2>Min sæson</h2><small>Egen indsats (1–10)</small></div><div class="card"><div class="bars">${mine.map(x=>`<div class="b"><em>${x.v}</em><i style="height:${x.v*9}px;background:${x.v>=7?'var(--green)':x.v>=5?'var(--yellow)':'var(--red)'}"></i><span>${esc(x.r.short||x.r.name.split(' ')[0])}</span></div>`).join('')}</div></div></div>`:''}
-  <div class="sec"><div class="sech"><h2>Kørte løb</h2></div>${past.map(r=>raceRow(r,`#/rytter/${rid}/${r.id}?tab=efter`,riderStatusTags(r,rid))).join('')||'<p class="empty">Ingen kørte løb endnu.</p>'}</div>
+  ${past.length?`<div class="sec"><div class="sech"><h2>Kørte løb</h2></div>${past.map(r=>raceRow(r,L.rRace(r.id)+'?tab=efter',riderStatusTags(r,rid))).join('')}</div>`:''}
   </div>${homeFab()}${foot()}`;
 }
 
@@ -453,9 +587,9 @@ function raceHead(r, backHref, backLabel){
   </div></section>`;
 }
 
-function briefView(r, rid){
+function briefView(r, me){
   const b = brief(r.id);
-  const myTask = rid && (b.roles||[]).find(x=>x.riderId===rid);
+  const myTask = me && (b.roles||[]).find(x=>x.riderId===me);
   const roles = b.roles||[];
   return `
   ${r.info?`<div class="card small"><b>Om løbet</b><div style="margin-top:4px">${nl(r.info)}</div></div>`:''}
@@ -464,7 +598,7 @@ function briefView(r, rid){
     <label class="lbl">Roller & bundne opgaver</label>
     ${myTask?`<div class="mytask"><small>Din opgave</small>🎯 ${esc(myTask.task)}${myTask.note?` – ${esc(myTask.note)}`:''}</div>`:''}
     ${b.freeRace ? '<p>🎲 <b>Ingen bundne opgaver</b> – alle kører frit / på chancen.</p>' :
-      roles.length ? roles.filter(x=>x.riderId!==rid).map(x=>{ const rr=rider(x.riderId); return `<div class="row small" style="padding:6px 0"><div class="bib" style="width:40px;height:32px;font-size:18px">${rr?esc(rr.bib):'–'}</div><div><b>${rr?esc(rr.name):'Alle'}</b> · ${esc(x.task)}${x.note?` <span class="muted">– ${esc(x.note)}</span>`:''}</div></div>` }).join('') : '<p class="empty">Ingen opgaver fordelt endnu.</p>'}
+      roles.length ? roles.filter(x=>x.riderId!==me).map(x=>{ const rr=rider(x.riderId); return `<div class="row small" style="padding:6px 0"><div class="bib" style="width:40px;height:32px;font-size:18px">${rr?esc(rr.bib):'–'}</div><div><b>${rr?esc(rr.name):'Alle'}</b> · ${esc(x.task)}${x.note?` <span class="muted">– ${esc(x.note)}</span>`:''}</div></div>` }).join('') : '<p class="empty">Ingen opgaver fordelt endnu.</p>'}
     <label class="lbl">Nøglesituationer på ruten</label>
     ${(b.keySituations||[]).filter(k=>k.text||k.km).map(k=>`<div class="ksview"><div class="km">${k.km?`km ${esc(k.km)}`:'—'}</div><div>${k.type?`<b>${esc(k.type)}</b> · `:''}${esc(k.text)}</div></div>`).join('') || '<p class="empty">Ikke udfyldt endnu.</p>'}
     <label class="lbl">Vores plan for løbet</label>
@@ -477,20 +611,21 @@ function scoreRow(col,id,f,label,val){
   return `<div class="scorelbl"><span>${label}</span><span>${v?v+' / 10':'—'}</span></div><div class="score">${Array.from({length:10},(_,i)=>i+1).map(n=>`<button class="${n===v?'on '+(v>=7?'hi':v>=5?'mid':'lo'):''}" data-act="score" data-doc="${col}|${id}" data-f="${f}" data-v="${n}">${n}</button>`).join('')}</div>`;
 }
 
-function vRiderRace(rid, raceId, q){
-  const r = race(raceId), me = rider(rid); if(!r||!me) return vRiderHome(rid);
+function vRiderRace(raceId, q){
+  const r = race(raceId), me = rider(ctx.riderId); if(!r||!me) return vRiderHome();
+  const rid = me.id;
   const key = 'r'+raceId; if(!ui.tab[key]) ui.tab[key] = q.get('tab') || (isPast(r)?'efter':'foer');
   const tab = ui.tab[key]; const eid = raceId+'__'+rid; const e = entry(raceId,rid); const b = brief(raceId);
   const checks = e.checklist||[];
-  const D = `entries|${eid}`;
+  const Dk = `entries|${eid}`;
   const foer = `${briefView(r,rid)}
-    <div class="card"><div class="kicker" style="color:var(--red)">B · Mit eget fokus</div><p class="hint" style="margin-top:6px">Kun dig (og DS) ser det. Ét konkret fokuspunkt slår fem gode intentioner.</p>
-      <textarea data-doc="${D}" data-f="focus" placeholder="Skriv dit personlige mål her…">${esc(e.focus)}</textarea>
-      <div class="chips" style="margin-top:10px">${FOCUS_SUGGEST.map(s=>`<button class="chip add" data-act="appendfocus" data-doc="${D}" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>
+    <div class="card"><div class="kicker" style="color:var(--red)">B · Mit eget fokus</div><p class="hint" style="margin-top:6px">${ctx.demo?'I demoen kan alle se det. ':''}Kun dig og din DS ser det. Ét konkret fokuspunkt slår fem gode intentioner.</p>
+      <textarea data-doc="${Dk}" data-f="focus" placeholder="Skriv dit personlige mål her…">${esc(e.focus)}</textarea>
+      <div class="chips" style="margin-top:10px">${FOCUS_SUGGEST.map(s=>`<button class="chip add" data-act="appendfocus" data-doc="${Dk}" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>
     </div>
     <div class="card"><div class="row"><div class="grow"><div class="kicker" style="color:var(--red)">Klar til start</div><b>Pakkeliste</b></div><b style="font-family:var(--cond);font-size:22px">${checks.length}/${CHECK.length}</b></div>
       <div class="progress" style="margin:10px 0 6px"><i style="width:${checks.length/CHECK.length*100}%"></i></div>
-      ${CHECK.map(([k,l])=>`<button class="check ${checks.includes(k)?'on':''}" data-act="check" data-doc="${D}" data-v="${k}"><span class="box">${checks.includes(k)?'✓':''}</span><span class="t">${l}</span></button>`).join('')}
+      ${CHECK.map(([k,l])=>`<button class="check ${checks.includes(k)?'on':''}" data-act="check" data-doc="${Dk}" data-v="${k}"><span class="box">${checks.includes(k)?'✓':''}</span><span class="t">${l}</span></button>`).join('')}
     </div>
     <button class="btn ghost block" data-act="ics" data-id="${r.id}">📅 Læg løbet i min kalender</button>`;
   const fp = b.followedPlan;
@@ -498,12 +633,12 @@ function vRiderRace(rid, raceId, q){
     <div class="card"><div class="kicker" style="color:var(--red)">A · Holdets evaluering</div>
       <div class="stat" style="margin-top:10px"><div><b>${esc(b.teamResult||'–')}</b><span>Holdets bedste</span></div><div><b>${esc(e.placement||'–')}</b><span>Min placering</span></div><div><b style="color:${fp==='Ja'?'var(--green)':fp==='Nej'?'var(--red)':'inherit'}">${esc(fp||'–')}</b><span>Holdt planen?</span></div></div>
       ${b.evalNotes?`<label class="lbl">Opsamling fra DS</label><div class="quote">${nl(b.evalNotes)}</div>`:''}
-      <label class="lbl">Min placering</label><input type="text" inputmode="numeric" data-doc="${D}" data-f="placement" value="${esc(e.placement)}" placeholder="fx 14 eller DNF">
+      <label class="lbl">Min placering</label><input type="text" inputmode="numeric" data-doc="${Dk}" data-f="placement" value="${esc(e.placement)}" placeholder="fx 14 eller DNF">
     </div>
     <div class="card"><div class="kicker" style="color:var(--red)">B · Min egen refleksion</div>
-      <label class="lbl">Hvad lykkedes jeg bedst med i dag – for mig selv og for holdet?</label><textarea data-doc="${D}" data-f="refl1" placeholder="Skriv her…">${esc(e.refl1)}</textarea>
-      <label class="lbl">Hvilken beslutning eller situation ville jeg gribe anderledes an næste gang?</label><textarea data-doc="${D}" data-f="refl2" placeholder="Skriv her…">${esc(e.refl2)}</textarea>
-      <label class="lbl">Den vigtigste læring jeg tager med til næste løb</label><textarea data-doc="${D}" data-f="refl3" placeholder="Skriv her…">${esc(e.refl3)}</textarea>
+      <label class="lbl">Hvad lykkedes jeg bedst med i dag – for mig selv og for holdet?</label><textarea data-doc="${Dk}" data-f="refl1" placeholder="Skriv her…">${esc(e.refl1)}</textarea>
+      <label class="lbl">Hvilken beslutning eller situation ville jeg gribe anderledes an næste gang?</label><textarea data-doc="${Dk}" data-f="refl2" placeholder="Skriv her…">${esc(e.refl2)}</textarea>
+      <label class="lbl">Den vigtigste læring jeg tager med til næste løb</label><textarea data-doc="${Dk}" data-f="refl3" placeholder="Skriv her…">${esc(e.refl3)}</textarea>
       ${e.focus?`<p class="hint" style="margin-top:10px">💡 Dit fokus før løbet var: <i>“${esc(e.focus)}”</i> – lykkedes det?</p>`:''}
     </div>
     <div class="card"><div class="kicker" style="color:var(--red)">Hurtig vurdering</div>
@@ -511,14 +646,14 @@ function vRiderRace(rid, raceId, q){
       ${scoreRow('entries',eid,'scoreTeam','Holdets indsats',e.scoreTeam)}
       ${scoreRow('entries',eid,'scoreCoop','Holdets samarbejde',e.scoreCoop)}
     </div>`;
-  return `${topbar()}${raceHead(r,`#/rytter/${rid}`,'Mine løb')}<div class="wrap">
+  return `${topbar()}${raceHead(r,L.rHome(),'Mine løb')}<div class="wrap">
     <div class="tabs"><button class="${tab==='foer'?'on':''}" data-act="tab" data-k="${key}" data-v="foer">Før løbet</button><button class="${tab==='efter'?'on':''}" data-act="tab" data-k="${key}" data-v="efter">Efter løbet</button></div>
     ${tab==='foer'?foer:efter}
     <p class="small muted" style="text-align:center">Alt gemmes automatisk ✓</p>
   </div>${homeFab()}${foot()}`;
 }
 
-/* ---------- Captain ---------- */
+/* ===================== DS views ===================== */
 function briefStatus(r){
   const b = brief(r.id); const n = S.riders.length;
   const focus = S.riders.filter(x=>entry(r.id,x.id).focus).length;
@@ -527,59 +662,66 @@ function briefStatus(r){
   if(isPast(r)) return `<span class="tag ${b.followedPlan?'green':'yellow'}">${b.followedPlan?'✓ Evalueret':'Mangler evaluering'}</span><span class="tag">${refl}/${n} refleksioner</span>`;
   return `<span class="tag ${ready?'green':'yellow'}">${ready?'✓ Oplæg klar':'Oplæg mangler'}</span><span class="tag">${focus}/${n} fokus</span>`;
 }
-function vCaptainHome(){
+function vDsHome(){
   const up = S.races.filter(r=>!isPast(r)), past = S.races.filter(isPast).reverse();
   const n = up[0];
   const trend = past.slice().reverse().map(r=>({r, v:avg(S.riders.map(x=>Number(entry(r.id,x.id).scoreCoop)||NaN))})).filter(x=>x.v);
+  const setup = !ctx.demo && (!S.riders.length || !S.races.length);
   return `${topbar()}<div class="wrap"><div class="sec">
-    <div class="kicker" style="color:var(--red)">DS</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0 0 14px;font-size:32px;line-height:1">Holdets løb</h2>
-    ${n?`<a href="#/kaptajn/${n.id}" style="text-decoration:none"><div class="callout"><div class="row"><div class="kicker grow">Næste løb</div>${countdown(n)}</div><h3>${esc(n.name)}</h3><div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${briefStatus(n)}</div>${elevSvg(n,50)}</div></a>`:''}
-    <div class="row" style="gap:8px"><button class="btn red grow" data-act="newrace">+ Nyt løb</button><a class="btn ghost" href="#/admin">${I.gear} Admin</a></div>
+    ${!ctx.demo?`<a class="back" style="color:var(--muted)" href="#/hold">‹ Mine hold</a>`:`<a class="back" style="color:var(--muted)" href="#/demo">‹ Skift rolle</a>`}
+    <div class="kicker" style="color:var(--red);margin-top:10px">DS · ${esc(S.team?.season ? 'Sæson '+S.team.season : 'Sportsdirektør')}</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0 0 14px;font-size:32px;line-height:1">${esc(teamName())}</h2>
+    ${setup?`<div class="callout yellow"><div class="kicker">Kom i gang</div><h3>Sæt holdet op</h3>
+      <div class="small" style="margin:6px 0 12px">${S.riders.length?'✓':'1.'} Tilføj ryttere og send dem deres personlige link<br>${S.races.length?'✓':'2.'} Læg løb ind – eller importér de kendte juniorløb 2027</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${!S.riders.length?`<a class="btn sm" href="#/t/${ctx.teamId}/ryttere">+ Tilføj ryttere</a>`:''}${!S.races.length?`<button class="btn sm" data-act="importcal">⤓ Importér løb 2027</button>`:''}</div></div>`:''}
+    ${n?`<a href="${L.dRace(n.id)}" style="text-decoration:none"><div class="callout"><div class="row"><div class="kicker grow">Næste løb</div>${countdown(n)}</div><h3>${esc(n.name)}</h3><div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${briefStatus(n)}</div>${elevSvg(n,50)}</div></a>`:''}
+    <div class="row" style="gap:8px"><button class="btn red grow" data-act="newrace">+ Nyt løb</button>${!ctx.demo?`<a class="btn ghost" href="#/t/${ctx.teamId}/ryttere">👥 Ryttere</a><a class="btn ghost" href="#/t/${ctx.teamId}/hold" aria-label="Holdindstillinger">${I.gear}</a>`:''}</div>
   </div>
-  ${S.races.length?'':emptyData()}
-  ${up.length?`<div class="sec"><div class="sech"><h2>Kommende</h2><small>${up.length} løb</small></div>${up.map(r=>raceRow(r,`#/kaptajn/${r.id}`,briefStatus(r))).join('')}</div>`:''}
+  ${ctx.demo && !S.races.length ? emptyDemo() : ''}
+  ${up.length?`<div class="sec"><div class="sech"><h2>Kommende</h2><small>${up.length} løb</small></div>${up.map(r=>raceRow(r,L.dRace(r.id),briefStatus(r))).join('')}</div>`:''}
   ${trend.length?`<div class="sec"><div class="sech"><h2>Samarbejde over sæsonen</h2><small>Gns. rytterscore</small></div><div class="card"><div class="bars">${trend.map(x=>`<div class="b"><em>${x.v.toFixed(1)}</em><i style="height:${x.v*9}px;background:var(--asphalt)"></i><span>${esc(x.r.short||x.r.name)}</span></div>`).join('')}</div></div></div>`:''}
-  ${past.length?`<div class="sec"><div class="sech"><h2>Kørte løb</h2></div>${past.map(r=>raceRow(r,`#/kaptajn/${r.id}`,briefStatus(r))).join('')}</div>`:''}
+  ${past.length?`<div class="sec"><div class="sech"><h2>Kørte løb</h2></div>${past.map(r=>raceRow(r,L.dRace(r.id),briefStatus(r))).join('')}</div>`:''}
   </div>${homeFab()}${foot()}`;
 }
 
-function captainBriefEdit(r){
-  const b = brief(r.id); const D = `briefs|${r.id}`; const R = `races|${r.id}`;
+function dsBriefEdit(r){
+  const b = brief(r.id); const Db = `briefs|${r.id}`; const R = `races|${r.id}`;
   const ks = b.keySituations||[]; const roles = b.roles||[];
   return `
   <div class="card"><div class="kicker" style="color:var(--red)">Stamdata</div>
-    <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Distance <small>(km)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="distance" value="${esc(r.distance)}" placeholder="fx 112"></div>
+    <label class="lbl">Navn</label><input type="text" data-doc="${R}" data-f="name" value="${esc(r.name)}">
+    <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Dato</label><input type="date" data-doc="${R}" data-f="date" value="${esc(r.date)}"></div><div class="grow"><label class="lbl">Slutdato <small>(etape)</small></label><input type="date" data-doc="${R}" data-f="endDate" value="${esc(r.endDate)}"></div></div>
+    <div class="row" style="gap:8px"><div style="width:110px"><label class="lbl">Distance <small>(km)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="distance" value="${esc(r.distance)}" placeholder="fx 112"></div>
     <div class="grow"><label class="lbl">Sted</label><input type="text" data-doc="${R}" data-f="location" value="${esc(r.location)}"></div></div>
     <label class="lbl">Profil</label><div class="chips">${PROFILES.map(p=>`<button class="chip ${(r.profile||[]).includes(p)?'on':''}" data-act="profile" data-id="${r.id}" data-v="${p}">${p}</button>`).join('')}</div>
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Holdets mål i dag</div>
     <p class="hint" style="margin-top:6px">Ét overordnet mål, som alle kan huske når pulsen er 190.</p>
-    <textarea data-doc="${D}" data-f="goal" placeholder="Skriv holdets fælles mål her…">${esc(b.goal)}</textarea>
+    <textarea data-doc="${Db}" data-f="goal" placeholder="Skriv holdets fælles mål her…">${esc(b.goal)}</textarea>
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Roller & bundne opgaver</div>
     <p class="hint" style="margin-top:6px">Notér kun hvis nogen har en bunden opgave – ellers markér at alle kører frit.</p>
     <button class="chip ${b.freeRace?'on':''}" data-act="freerace" data-id="${r.id}">🎲 Ingen – alle kører frit / på chancen</button>
     ${b.freeRace?'':`<div style="margin-top:12px">${roles.map((x,i)=>`<div class="card" style="background:#fbfaf7;box-shadow:none;border:1.5px solid var(--line);padding:12px;margin-bottom:8px">
-      <div class="row" style="gap:8px"><select data-role="${i}" data-k="riderId" data-doc="${D}" class="grow"><option value="">Vælg rytter…</option>${S.riders.map(rr=>`<option value="${rr.id}" ${rr.id===x.riderId?'selected':''}>#${esc(rr.bib)} ${esc(rr.name)}</option>`).join('')}</select><button class="x" data-act="delrole" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>
+      <div class="row" style="gap:8px"><select data-role="${i}" data-k="riderId" data-doc="${Db}" class="grow"><option value="">Vælg rytter…</option>${S.riders.map(rr=>`<option value="${rr.id}" ${rr.id===x.riderId?'selected':''}>#${esc(rr.bib)} ${esc(rr.name)}</option>`).join('')}</select><button class="x" data-act="delrole" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>
       <div class="chips" style="margin-top:8px">${TASKS.map(t=>`<button class="chip ${t===x.task?'on':''}" data-act="roletask" data-id="${r.id}" data-i="${i}" data-v="${esc(t)}" style="padding:6px 10px;font-size:13px">${esc(t)}</button>`).join('')}</div>
-      <input type="text" style="margin-top:8px" data-role="${i}" data-k="note" data-doc="${D}" value="${esc(x.note)}" placeholder="Note (valgfri) – fx 'til km 90'">
+      <input type="text" style="margin-top:8px" data-role="${i}" data-k="note" data-doc="${Db}" value="${esc(x.note)}" placeholder="Note (valgfri) – fx 'til km 90'">
     </div>`).join('')}<button class="btn ghost sm" data-act="addrole" data-id="${r.id}">+ Tilføj opgave</button></div>`}
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Nøglesituationer på ruten</div>
     <p class="hint" style="margin-top:6px">Vind, smalle veje, bakker, finale – hvor bliver løbet afgjort? Med km-angivelse vises de på profilen.</p>
-    ${ks.map((k,i)=>`<div class="ks"><div class="n">${i+1}</div><input type="text" inputmode="decimal" data-ks="${i}" data-k="km" data-doc="${D}" value="${esc(k.km)}" placeholder="km"><input type="text" data-ks="${i}" data-k="text" data-doc="${D}" value="${esc(k.text)}" placeholder="${esc(k.type||'Beskrivelse')}…"><button class="x" data-act="delks" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>`).join('')}
+    ${ks.map((k,i)=>`<div class="ks"><div class="n">${i+1}</div><input type="text" inputmode="decimal" data-ks="${i}" data-k="km" data-doc="${Db}" value="${esc(k.km)}" placeholder="km"><input type="text" data-ks="${i}" data-k="text" data-doc="${Db}" value="${esc(k.text)}" placeholder="${esc(k.type||'Beskrivelse')}…"><button class="x" data-act="delks" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>`).join('')}
     ${ks.length<6?`<div class="chips" style="margin-top:6px">${KS_TYPES.map(([e,t])=>`<button class="chip add" data-act="addks" data-id="${r.id}" data-v="${t}">${e} ${t}</button>`).join('')}</div>`:'<p class="hint">Max 6 – vælg de vigtigste.</p>'}
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Vores plan for løbet</div>
-    <label class="lbl">⚡ Hvornår tager vi initiativ?</label><textarea data-doc="${D}" data-f="planInitiative" placeholder="fx Vi angriber i sidevinden efter km 60…">${esc(b.planInitiative)}</textarea>
-    <label class="lbl">✋ Hvornår venter vi?</label><textarea data-doc="${D}" data-f="planWait" placeholder="fx Ingen jagt på tidlige udbrud før fødezonen…">${esc(b.planWait)}</textarea>
-    <label class="lbl">🏁 Hvordan kører vi finalen?</label><textarea data-doc="${D}" data-f="planFinale" placeholder="fx Toget samles 3 km fra mål…">${esc(b.planFinale)}</textarea>
+    <label class="lbl">⚡ Hvornår tager vi initiativ?</label><textarea data-doc="${Db}" data-f="planInitiative" placeholder="fx Vi angriber i sidevinden efter km 60…">${esc(b.planInitiative)}</textarea>
+    <label class="lbl">✋ Hvornår venter vi?</label><textarea data-doc="${Db}" data-f="planWait" placeholder="fx Ingen jagt på tidlige udbrud før fødezonen…">${esc(b.planWait)}</textarea>
+    <label class="lbl">🏁 Hvordan kører vi finalen?</label><textarea data-doc="${Db}" data-f="planFinale" placeholder="fx Toget samles 3 km fra mål…">${esc(b.planFinale)}</textarea>
   </div>
   <div class="card"><label class="lbl" style="margin-top:0">Om løbet <small>(info til rytterne)</small></label><textarea data-doc="${R}" data-f="info" placeholder="Praktisk: mødetid, parkering, fødezone…">${esc(r.info)}</textarea></div>
   <button class="btn ghost block" data-act="preview" data-id="${r.id}">👀 Se oplægget som rytter</button>`;
 }
 
-function captainRiders(r){
+function dsRiders(r){
   const past = isPast(r); const b = brief(r.id);
   const missing = S.riders.filter(x=>{ const e=entry(r.id,x.id); return past ? !(e.refl1||e.refl3) : !e.focus });
   return `<div class="card"><div class="row"><div class="grow"><b>${S.riders.length-missing.length} af ${S.riders.length}</b> har ${past?'reflekteret':'sat fokus'}</div>${missing.length?`<button class="btn sm" data-act="remind" data-id="${r.id}">📋 Kopiér påmindelse</button>`:'<span class="tag green">Alle klar ✓</span>'}</div>
@@ -589,19 +731,19 @@ function captainRiders(r){
       <div class="small" style="margin-top:10px"><b>Fokus:</b> ${e.focus?esc(e.focus):'<span class="empty">Ikke sat</span>'}</div>
       ${past?`${e.refl1?`<div class="small" style="margin-top:8px"><b>Lykkedes bedst:</b> ${esc(e.refl1)}</div>`:''}${e.refl2?`<div class="small" style="margin-top:6px"><b>Anderledes næste gang:</b> ${esc(e.refl2)}</div>`:''}${e.refl3?`<div class="small" style="margin-top:6px"><b>Læring:</b> ${esc(e.refl3)}</div>`:''}
       ${e.scoreOwn?`<div class="row small" style="margin-top:8px;gap:6px"><span class="tag">Egen ${e.scoreOwn}</span><span class="tag">Hold ${e.scoreTeam||'–'}</span><span class="tag">Samarb. ${e.scoreCoop||'–'}</span></div>`:''}${!(e.refl1||e.refl3)?'<div class="small empty" style="margin-top:6px">Ingen refleksion endnu</div>':''}`:''}
-    </div>` }).join('')}`;
+    </div>` }).join('') || '<p class="empty">Ingen ryttere på holdet endnu.</p>'}`;
 }
 
-function captainEval(r){
-  const b = brief(r.id); const D=`briefs|${r.id}`; const es = S.riders.map(x=>entry(r.id,x.id));
+function dsEval(r){
+  const b = brief(r.id); const Db=`briefs|${r.id}`; const es = S.riders.map(x=>entry(r.id,x.id));
   const a = k => avg(es.map(e=>Number(e[k])||NaN));
   const learn = S.riders.map(x=>({x,t:entry(r.id,x.id).refl3})).filter(y=>y.t);
   const plc = S.riders.map(x=>({x,p:entry(r.id,x.id).placement})).filter(y=>y.p).sort((m,n)=>(parseInt(m.p)||999)-(parseInt(n.p)||999));
   const bar = (l,v) => `<div class="hbar"><span>${l}</span><div class="t"><i style="width:${(v||0)*10}%"></i></div><b>${v?v.toFixed(1):'–'}</b></div>`;
   return `<div class="card"><div class="kicker" style="color:var(--red)">Holdets evaluering · kort opsamling</div>
-    <label class="lbl">Holdets bedste resultat</label><input type="text" data-doc="${D}" data-f="teamResult" value="${esc(b.teamResult)}" placeholder="fx 3. plads">
+    <label class="lbl">Holdets bedste resultat</label><input type="text" data-doc="${Db}" data-f="teamResult" value="${esc(b.teamResult)}" placeholder="fx 3. plads">
     <label class="lbl">Holdt vi os til planen?</label><div class="seg">${['Ja','Delvist','Nej'].map(v=>`<button class="${b.followedPlan===v?'on':''} ${v.toLowerCase()}" data-act="followed" data-id="${r.id}" data-v="${v}">${v}</button>`).join('')}</div>
-    <label class="lbl">Noter fra opsamlingen</label><textarea data-doc="${D}" data-f="evalNotes" placeholder="Hvad gik efter planen – og hvad gjorde ikke?">${esc(b.evalNotes)}</textarea>
+    <label class="lbl">Noter fra opsamlingen</label><textarea data-doc="${Db}" data-f="evalNotes" placeholder="Hvad gik efter planen – og hvad gjorde ikke?">${esc(b.evalNotes)}</textarea>
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Rytternes vurdering</div><div style="margin-top:8px">${bar('Egen indsats',a('scoreOwn'))}${bar('Holdets indsats',a('scoreTeam'))}${bar('Samarbejde',a('scoreCoop'))}</div>
     <p class="hint" style="margin:6px 0 0">Gennemsnit af ${es.filter(e=>e.scoreOwn).length} ryttere.</p></div>
@@ -609,12 +751,12 @@ function captainEval(r){
   <div class="card"><div class="kicker" style="color:var(--red)">Holdets læringer</div>${learn.length?learn.map(y=>`<div class="quote small"><b>${esc(y.x.name.split(' ')[0])}:</b> ${esc(y.t)}</div>`).join(''):'<p class="empty">Ingen læringer delt endnu.</p>'}</div>`;
 }
 
-function vCaptainRace(raceId,q){
-  const r = race(raceId); if(!r) return vCaptainHome();
+function vDsRace(raceId,q){
+  const r = race(raceId); if(!r) return vDsHome();
   const key='c'+raceId; if(!ui.tab[key]) ui.tab[key] = q.get('tab') || (isPast(r)?'eval':'brief');
   const tab = ui.tab[key];
-  const body = tab==='brief'?captainBriefEdit(r): tab==='riders'?captainRiders(r): captainEval(r);
-  return `${topbar()}${raceHead(r,'#/kaptajn','Holdets løb')}<div class="wrap">
+  const body = tab==='brief'?dsBriefEdit(r): tab==='riders'?dsRiders(r): dsEval(r);
+  return `${topbar()}${raceHead(r,L.dHome(),'Holdets løb')}<div class="wrap">
     <div class="tabs">${[['brief','Oplæg'],['riders','Rytterne'],['eval','Evaluering']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-k="${key}" data-v="${k}">${l}</button>`).join('')}</div>
     ${body}
     <p class="small muted" style="text-align:center">Alt gemmes automatisk ✓</p>
@@ -622,21 +764,65 @@ function vCaptainRace(raceId,q){
   </div>${homeFab()}${foot()}`;
 }
 
-/* ---------- Admin ---------- */
-function vAdmin(){
-  const cnt = { løb:S.races.length, ryttere:S.riders.length, oplæg:Object.keys(S.briefs).length, besvarelser:Object.keys(S.entries).length };
+/* ---------- DS: ryttere & holdindstillinger ---------- */
+const joinLink = r => `${appUrl()}#/join/${ctx.teamId}/${r.id}/${S.codes[r.id]||''}`;
+function vRidersAdmin(){
   return `${topbar()}<div class="wrap"><div class="sec">
-    <a class="back" style="color:var(--muted)" href="#/">‹ Forside</a>
-    <div class="row" style="margin:10px 0 14px">${I.gear}<h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:30px">Admin</h2></div>
-    <div class="card"><div class="row"><div class="grow"><b>Backend</b><div class="small muted">${mode==='firestore'?'Firestore · projekt racebrief-29dc4':'Lokal browser-lagring (fallback)'}</div></div><span class="tag ${mode==='firestore'?'green':'yellow'}">${mode==='firestore'?'● Online':'● Lokal'}</span></div>
-      ${mode==='local'?`<p class="small" style="margin:10px 0 0">Fejl: <code>${esc(storeErr)}</code><br>Tjek at Firestore-databasen er oprettet i Firebase-konsollen, og at reglerne fra <code>firestore.rules</code> er publiceret. Genindlæs derefter siden.</p>`:''}
-      <div class="stat" style="grid-template-columns:repeat(4,1fr);margin-top:12px">${Object.entries(cnt).map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-    </div>
-    <div class="card"><h3>🚴 Generér demodata</h3><p class="small muted">Opretter holdets 9 ryttere, sæson 2026 (DM i Herning + Kvickly Odder Løb) med udfyldte evalueringer og sæson 2027 med kendte danske juniorløb. Gammel demodata ryddes først – dine egne løb og ryttere bliver.</p><button class="btn red block" data-act="demo">Generér demodata</button></div>
-    <div class="card"><h3>➕ Tilføj rytter</h3><div class="row" style="gap:8px;margin-top:8px"><input type="number" id="nbib" placeholder="Nr." style="width:80px"><input type="text" id="nname" placeholder="Navn" class="grow"></div><input type="text" id="ntype" placeholder="Type – fx Sprinter" style="margin-top:8px"><button class="btn block" style="margin-top:10px" data-act="addrider">Tilføj</button></div>
-    <div class="card"><h3>🗑️ Slet alt data</h3><p class="small muted">Sletter alle løb, ryttere, oplæg og besvarelser. Kan ikke fortrydes.</p><button class="btn ghost block" style="color:var(--red);border-color:#f3c3c0" data-act="wipe">Slet alt data</button></div>
-    <div class="card"><h3>↺ Nulstil min rolle</h3><p class="small muted">Glemmer hvilken rolle/rytter denne browser har valgt.</p><button class="btn ghost block" data-act="resetrole">Nulstil</button></div>
-  </div></div>${foot()}`;
+    <a class="back" style="color:var(--muted)" href="${L.dHome()}">‹ ${esc(teamName())}</a>
+    <h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:10px 0 6px;font-size:32px;line-height:1">Ryttere</h2>
+    <p class="small muted" style="margin:0 0 14px">Hver rytter får sit <b>eget link</b>, der logger dem ind på telefonen. De ser holdets oplæg og kun deres egne svar. Send linket privat (sms/besked) – ikke i holdchatten.</p>
+    <div class="card"><b>+ Tilføj rytter</b>
+      <div class="row" style="gap:8px;margin-top:10px"><input type="number" id="nbib" placeholder="Nr." style="width:80px"><input type="text" id="nname" placeholder="Fulde navn" class="grow"></div>
+      <input type="text" id="ntype" placeholder="Type – fx Sprinter, Rouleur (valgfri)" style="margin-top:8px">
+      <button class="btn red block" style="margin-top:10px" data-act="addrider">Tilføj</button></div>
+    ${S.riders.map(r=>{ const conn = S.members.filter(m=>m.riderId===r.id).length;
+      return `<div class="card"><div class="ridermgr"><input type="number" data-doc="riders|${r.id}" data-f="bib" value="${esc(r.bib)}" aria-label="Startnummer"><input type="text" data-doc="riders|${r.id}" data-f="name" value="${esc(r.name)}" aria-label="Navn"></div>
+        <input type="text" style="margin-top:8px" data-doc="riders|${r.id}" data-f="type" value="${esc(r.type)}" placeholder="Type (valgfri)">
+        <div class="row" style="margin-top:10px"><span class="tag ${conn?'green':'yellow'}">${conn?`✓ Logget ind (${conn} enhed${conn>1?'er':''})`:'Ikke logget ind endnu'}</span></div>
+        <div class="mini"><button class="btn sm" data-act="copylink" data-id="${r.id}">🔗 Kopiér personligt link</button><button class="btn ghost sm" data-act="resetaccess" data-id="${r.id}">Nulstil adgang</button><button class="btn ghost sm" style="color:var(--red)" data-act="delrider" data-id="${r.id}">Slet</button></div>
+      </div>` }).join('') || '<p class="empty">Ingen ryttere endnu.</p>'}
+  </div></div>${homeFab()}${foot()}`;
+}
+function vTeamSettings(){
+  return `${topbar()}<div class="wrap"><div class="sec">
+    <a class="back" style="color:var(--muted)" href="${L.dHome()}">‹ ${esc(teamName())}</a>
+    <h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:10px 0 14px;font-size:32px;line-height:1">Holdindstillinger</h2>
+    <div class="card"><label class="lbl" style="margin-top:0">Holdnavn</label><input type="text" data-doc="team|" data-f="name" value="${esc(S.team.name)}">
+      <label class="lbl">Sæson</label><input type="text" data-doc="team|" data-f="season" value="${esc(S.team.season)}"></div>
+    <div class="card"><h3>⤓ Importér løbskalender 2027</h3><p class="small muted">Lægger ${CAL_2027.length} kendte danske juniorløb ind (Meldgaard, Ordrup, Tour de Himmelfart, Bording Cup, DM i Aarhus, Kvickly Odder Løb). Løb du allerede har, overskrives ikke.</p><button class="btn block" data-act="importcal">Importér</button></div>
+    <div class="card"><h3>🗑️ Slet hold</h3><p class="small muted">Sletter holdet med alle løb, ryttere, oplæg og besvarelser. Kan ikke fortrydes.</p><button class="btn ghost block" style="color:var(--red);border-color:#f3c3c0" data-act="delteam">Slet ${esc(S.team.name)}</button></div>
+  </div></div>${homeFab()}${foot()}`;
+}
+
+/* ---------- Admin ---------- */
+async function isAdmin(){
+  const u = user(); if(!u || u.isAnonymous || !u.email) return false;
+  try{ return !!(await D.get(`admins/${u.email.toLowerCase()}`)) }catch{ return false }
+}
+async function vAdmin(){
+  if(!isDSUser()) return vLogin(new URLSearchParams('next=%23%2Fadmin'));
+  const u = user();
+  if(!(await isAdmin())) return `${plainTop()}${heroSmall('Admin','Ikke <em>admin</em>')}<div class="wrap"><div class="authcard">
+    <p>Du er logget ind som <b>${esc(u.email)}</b>, men kontoen er ikke admin.</p>
+    <p class="small"><b>Gør dig selv til admin:</b></p><ol class="steps small"><li>Firebase-konsollen → Firestore → <b>Start collection</b></li><li>Collection ID: <code>admins</code></li><li>Document ID: <code>${esc(u.email.toLowerCase())}</code> – tilføj et felt, fx <code>role = "admin"</code></li><li>Genindlæs denne side</li></ol>
+    <button class="btn ghost block" data-act="logout">Log ud</button></div></div>${foot()}`;
+  const tp = 'teams/'+DEMO_TEAM;
+  const [races, riders, briefs, entries, teams] = await Promise.all(['races','riders','briefs','entries'].map(c=>D.list(tp+'/'+c)).concat([D.list('teams')]));
+  const real = teams.filter(t=>t.id!==DEMO_TEAM).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const cnt = {løb:races.length, ryttere:riders.length, oplæg:briefs.length, svar:entries.length};
+  return `${plainTop()}${heroSmall('Logget ind som '+esc(u.email),'<em>Admin</em>')}
+  <div class="wrap"><div class="authcard">
+    <div class="row"><div class="grow"><b>Demo-holdet</b><div class="small muted">Adskilt fra rigtige hold · <code>teams/demo</code></div></div><a class="btn ghost sm" href="#/demo">Åbn ▶</a></div>
+    <div class="stat" style="grid-template-columns:repeat(4,1fr);margin-top:12px">${Object.entries(cnt).map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    <button class="btn red block" style="margin-top:14px" data-act="demo">🚴 Generér demodata</button>
+    <p class="hint" style="margin-top:6px">Rydder demoen og lægger frisk data ind: 9 ryttere, sæson 2026 med evalueringer og sæson 2027.</p>
+    <button class="btn ghost block" style="color:var(--red);border-color:#f3c3c0;margin-top:6px" data-act="wipedemo">Slet demodata</button>
+  </div>
+  <div class="sec"><div class="sech"><h2>Rigtige hold</h2><small>${real.length} hold</small></div>
+    ${real.map(t=>`<div class="teamcard"><div class="jersey">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div><div class="grow"><b>${esc(t.name)}</b><small>${esc(t.ownerEmail||'')} · sæson ${esc(t.season||'')}${t.createdAt?' · oprettet '+new Date(t.createdAt).toLocaleDateString('da-DK'):''}</small></div></div>`).join('') || '<p class="empty">Ingen hold oprettet endnu.</p>'}
+    <p class="hint">Admin ser kun holdnavne – ikke rytternes svar.</p></div>
+  <div class="row" style="gap:8px"><a class="btn ghost grow" href="#/hold">Mine hold</a><button class="btn ghost grow" data-act="logout">Log ud</button></div>
+  </div>${foot()}`;
 }
 
 /* ===================== Demo data ===================== */
@@ -645,21 +831,13 @@ function demoOps(){
     ['r-holger',11,'Holger Errebo','Rouleur'],['r-jens',12,'Jens Christian Schmidt','Sprinter'],['r-christian',13,'Christian Andersen','Lead-out'],
     ['r-mads',14,'Mads Eskelund','Klatrer'],['r-hjalte',15,'Hjalte Kryger','Udbrudsrytter'],['r-nikolaj',16,'Nikolaj Solsbæk','Allrounder'],
     ['r-charlie',17,'Charlie Warming','Enkeltstart'],['r-mathias',18,'Mathias Hellegaard Christensen','Puncheur'],['r-lucas',19,'Lucas Hedensted','Hjælperytter']
-  ].map(([id,bib,name,type])=>({id,bib,name,type,demo:true}));
-  const est = 'Forventet dato – tjek DCU’s løbskalender';
+  ].map(([id,bib,name,type])=>({id,bib,name,type}));
   const races = [
     {id:'dm-tt-2026',name:'DM Enkeltstart U19',short:'DM ITT',date:'2026-06-26',location:'Herning',profile:['Enkeltstart','Fladt'],distance:'',info:'DM 2026 i Herning. Opvarmning på rulle – vær ved rampen 10 min før starttid.'},
     {id:'dm-rr-2026',name:'DM Linjeløb U19',short:'DM',date:'2026-06-28',location:'Herning',profile:['Kuperet'],distance:'',info:'Linjeløbet kørte på rundstrækning i og omkring Herning – mange gentagelser af de samme nøglepunkter.'},
     {id:'odder-2026',name:'Kvickly Odder Løb',short:'Odder',date:'2026-09-06',location:'Odder',profile:['Kuperet'],distance:'',home:true,info:'Hjemmeløbet! Vi kender hver eneste meter – og alle forventer at vi kører offensivt.'},
-    {id:'meldgaard-2027',name:'Meldgaardløbet',short:'Meldgaard',date:'2027-04-04',location:'',profile:['Fladt'],distance:'',dateNote:est,info:'Sæsonens første nationale juniorløb – første test af formen efter vinteren.'},
-    {id:'ordrup-2027',name:'Quooker Race – Ordrup CC',short:'Ordrup',date:'2027-04-25',location:'Ordrup / Nordsjælland',profile:['Kuperet'],distance:'',dateNote:est},
-    {id:'himmelfart-2027',name:'Tour de Himmelfart',short:'Himmelfart',date:'2027-05-06',endDate:'2027-05-09',location:'',profile:['Etapeløb'],distance:'',dateNote:'Kristi Himmelfart 2027 er 6. maj – tjek etapeplan i indbydelsen',info:'Etapeløb over Kristi Himmelfartsferien. Restitution, mad og søvn mellem etaperne er en del af taktikken.'},
-    {id:'bording-2027',name:'Bording Cup – Kolding',short:'Bording',date:'2027-06-13',location:'Kolding',profile:['Kuperet'],distance:'',dateNote:est},
-    {id:'dm-tt-2027',name:'DM Enkeltstart U19',short:'DM ITT',date:'2027-06-24',location:'Aarhus',profile:['Enkeltstart'],distance:'',dateNote:'DM 2027 afholdes i Aarhus – endelig dato følger'},
-    {id:'dm-rr-2027',name:'DM Linjeløb U19',short:'DM',date:'2027-06-27',location:'Aarhus',profile:['Kuperet'],distance:'',dateNote:'DM 2027 afholdes i Aarhus – endelig dato følger'},
-    {id:'odder-2027',name:'Kvickly Odder Løb',short:'Odder',date:'2027-09-05',location:'Odder',profile:['Kuperet'],distance:'',home:true,dateNote:est,info:'Hjemmeløbet – vi er værter, så husk også frivillig-tjansen dagen før.'}
-  ].map(r=>({...r,demo:true}));
-
+    ...CAL_2027.map(r=> r.id==='odder-2027' ? {...r,home:true,info:'Hjemmeløbet – vi er værter, så husk også frivillig-tjansen dagen før.'} : r)
+  ];
   const briefs = {
     'dm-tt-2026':{goal:'Alle kører deres egen bedste tid – og Charlie går efter top 10.',freeRace:true,keySituations:[{km:'2',type:'Teknisk sving',text:'90-graders sving ud af byen – brems før, ikke i svinget'},{km:'12',type:'Sidevind',text:'Åben strækning med sidevind – lav position, hold watt'},{km:'',type:'Finale',text:'Sidste 2 km let op – gem 5% til her'}],planInitiative:'Start kontrolleret – første 3 min under tærskel.',planWait:'',planFinale:'Tøm tanken fra 2 km-skiltet.',teamResult:'9. plads',followedPlan:'Ja',evalNotes:'Flot disciplineret pacing. Charlie tæt på top 10-målet. Flere åbnede for hårdt de første 2 km – det arbejder vi med på bane.'},
     'dm-rr-2026':{goal:'Én i top 15 og aktiv i løbet – vi skal ses i udbruddene.',roles:[{riderId:'r-hjalte',task:'Gå med i udbrud',note:'første 40 km'},{riderId:'r-christian',task:'Lead-out',note:'for Jens Christian'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før hver gentagelse af bakken'},{riderId:'r-jens',task:'Køre finale'}],keySituations:[{km:'',type:'Bakke',text:'Bakken på omgangen – placér dig i top 20 inden foden'},{km:'',type:'Smal vej',text:'Indsnævring efter rundkørslen – feltet strækkes'},{km:'',type:'Fødezone',text:'Efter målstregen – vær klar med musette'},{km:'',type:'Finale',text:'Sidste omgang: toget samles inden 3 km'}],planInitiative:'Hjalte går med i alle tidlige udbrudsforsøg indtil vi er repræsenteret.',planWait:'Ingen jagt på udbrud før sidste 3 omgange – lad de store hold arbejde.',planFinale:'Christian trækker Jens Christian op til 400 m. Mathias er plan B hvis det bliver hårdt.',teamResult:'12. plads',followedPlan:'Delvist',evalNotes:'Hjalte var med i udbruddet i 35 km – præcis som planlagt. Vi mistede positionen før sidste gang op ad bakken, så leadout’et blev aldrig samlet. Positionering er næste sæsons fokus.'},
@@ -673,22 +851,26 @@ function demoOps(){
     r2:['Jeg mistede positionen før sidste sving – skulle have flyttet mig 2 km tidligere.','Jeg brugte for mange kræfter på at lukke et hul, der ikke var vigtigt.','Jeg åbnede for hårdt og betalte for det til sidst.','Jeg skulle have sagt fra højt i stedet for at følge et angreb alene.','Jeg glemte at spise i den hektiske periode midt i løbet.'],
     r3:['Positionering vinder løb – vær foran FØR det bliver hårdt.','Tro på planen også når det ser kaotisk ud.','Sig det højt i feltet – holdkammeraterne kan ikke læse tanker.','Pacing: de første 3 minutter afgør de sidste 3.','Spise efter uret, ikke efter følelsen.','Brug holdet – vi er stærkere samlet.']
   };
-  const ops = [];
-  riders.forEach(r=>ops.push({c:'riders',id:r.id,data:r}));
-  races.forEach(r=>ops.push({c:'races',id:r.id,data:r}));
-  Object.entries(briefs).forEach(([id,b])=>ops.push({c:'briefs',id,data:{raceId:id,...b,demo:true}}));
+  const tp = 'teams/'+DEMO_TEAM; const ops = [{path:tp, data:{name:DEMO_NAME, season:'2027', demo:true}}];
+  riders.forEach(r=>ops.push({path:`${tp}/riders/${r.id}`,data:r}));
+  races.forEach(r=>ops.push({path:`${tp}/races/${r.id}`,data:r}));
+  Object.entries(briefs).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
   const placements = {'dm-tt-2026':[25,31,38,22,40,27,9,18,44],'dm-rr-2026':[48,12,41,'DNF',57,29,33,19,62],'odder-2026':[22,6,17,2,28,9,14,5,31]};
-  ['dm-tt-2026','dm-rr-2026','odder-2026'].forEach((rid,ri)=>{
+  ['dm-tt-2026','dm-rr-2026','odder-2026'].forEach((race_,ri)=>{
     riders.forEach((x,i)=>{
-      const R = rng(hashStr(rid+x.id)); let k=0; const pick = a => a[(i*3+ri*2+(k++)) % a.length];
-      const skip = (ri===2 && (i===4||i===6)); // et par mangler refleksion – realistisk
-      const base = {raceId:rid,riderId:x.id,focus:pick(pool.focus),placement:String(placements[rid][i]),checklist:CHECK.map(c=>c[0]),demo:true};
+      const R = rng(hashStr(race_+x.id)); let k=0; const pick = a => a[(i*3+ri*2+(k++)) % a.length];
+      const skip = (ri===2 && (i===4||i===6));
+      const base = {raceId:race_,riderId:x.id,focus:pick(pool.focus),placement:String(placements[race_][i]),checklist:CHECK.map(c=>c[0])};
       if(!skip) Object.assign(base,{refl1:pick(pool.r1),refl2:pick(pool.r2),refl3:pick(pool.r3),scoreOwn:5+Math.floor(R()*5),scoreTeam:5+Math.floor(R()*5),scoreCoop:(ri===1?4:6)+Math.floor(R()*4)});
-      ops.push({c:'entries',id:`${rid}__${x.id}`,data:base});
+      ops.push({path:`${tp}/entries/${race_}__${x.id}`,data:base});
     });
   });
-  ['r-jens','r-christian','r-holger','r-lucas'].forEach((id,i)=>ops.push({c:'entries',id:`meldgaard-2027__${id}`,data:{raceId:'meldgaard-2027',riderId:id,focus:pool.focus[[3,6,0,2][i]],checklist:CHECK.slice(0,3+i*2).map(c=>c[0]),demo:true}}));
+  ['r-jens','r-christian','r-holger','r-lucas'].forEach((id,i)=>ops.push({path:`${tp}/entries/meldgaard-2027__${id}`,data:{raceId:'meldgaard-2027',riderId:id,focus:pool.focus[[3,6,0,2][i]],checklist:CHECK.slice(0,3+i*2).map(c=>c[0])}}));
   return ops;
+}
+async function wipeTeamOps(tid, cols){
+  const lists = await Promise.all(cols.map(c=>D.list(`teams/${tid}/${c}`).then(a=>a.map(d=>({del:true,path:`teams/${tid}/${c}/${d.id}`})))));
+  return lists.flat();
 }
 
 /* ===================== Modal ===================== */
@@ -701,17 +883,53 @@ function modal(html){
   });
 }
 const confirmBox = (title,text,ok='Ja') => modal(`<h2>${title}</h2><p class="muted">${text}</p><div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">${ok}</button></div>`);
+async function copyText(txt, okMsg){
+  try{ await navigator.clipboard.writeText(txt); toast(okMsg) }
+  catch{ await modal(`<h2>Kopiér</h2><textarea readonly style="min-height:120px">${esc(txt)}</textarea><button class="btn block" style="margin-top:12px" data-m="no">Luk</button>`) }
+}
 
 /* ===================== Router ===================== */
+async function routeView(p, q, reload){
+  if(!p.length) return vFront();
+  if(p[0]==='demo'){
+    if(!p[1]) return vDemoPick();
+    const role = p[1]==='ds' ? 'ds' : 'rider';
+    await useCtx({teamId:DEMO_TEAM, demo:true, role, riderId: role==='rider' ? (p[2]||null) : null}, reload);
+    if(role==='ds') return p[2] ? vDsRace(p[2],q) : vDsHome();
+    if(!p[2]) return vRiderPick();
+    return p[3] ? vRiderRace(p[3],q) : vRiderHome();
+  }
+  if(p[0]==='login'){ if(isDSUser() && !q.get('next')) { location.replace('#/hold'); return '' } return vLogin(q) }
+  if(p[0]==='admin') return await vAdmin();
+  if(p[0]==='join') return await vJoin(p[1],p[2],p[3]);
+  if(p[0]==='hold'){ if(!isDSUser()) return vLogin(new URLSearchParams('next=%23%2Fhold')); return await vMyTeams() }
+  if(p[0]==='t' && p[1]){
+    const tid = p[1];
+    if(p[2]==='r'){
+      const m = membership(tid); if(!m || !user()) return vNoAccess('rider');
+      try{ await useCtx({teamId:tid, demo:false, role:'rider', riderId:m.riderId}, reload) }catch(e){ console.error(e); return vNoAccess('rider') }
+      return p[3] ? vRiderRace(p[3],q) : vRiderHome();
+    }
+    if(!isDSUser()) return vLogin(new URLSearchParams('next='+encodeURIComponent(location.hash)));
+    try{ await useCtx({teamId:tid, demo:false, role:'ds'}, reload) }catch(e){ console.error(e); return vNoAccess('ds') }
+    if(!S.team || !(S.team.dsUids||[]).includes(user().uid)) return vNoAccess('ds');
+    if(p[2]==='l' && p[3]) return vDsRace(p[3],q);
+    if(p[2]==='ryttere') return vRidersAdmin();
+    if(p[2]==='hold') return vTeamSettings();
+    return vDsHome();
+  }
+  return vFront();
+}
+let rendering = 0;
 async function render(reload=true){
+  const my = ++rendering;
   await flushAll();
-  if(reload){ try{ await loadAll() }catch(e){ console.error(e); toast('Kunne ikke hente data') } }
   const [path, qs] = (location.hash.slice(1)||'/').split('?'); const q = new URLSearchParams(qs||'');
-  const p = path.split('/').filter(Boolean); const s = sess.get(); let html;
-  if(p[0]==='rytter'){ html = p[2] ? vRiderRace(p[1],p[2],q) : p[1] ? vRiderHome(p[1]) : vRiderPick() }
-  else if(p[0]==='kaptajn'){ html = p[1] ? vCaptainRace(p[1],q) : vCaptainHome() }
-  else if(p[0]==='admin') html = vAdmin();
-  else html = vHome();
+  const p = path.split('/').filter(Boolean).map(decodeURIComponent);
+  let html;
+  try{ html = await routeView(p, q, reload) }
+  catch(e){ console.error(e); html = `${plainTop()}<div class="wrap"><div class="card" style="margin-top:20px"><h3>Noget gik galt</h3><p class="small muted">${esc(fbMsg(e))}</p><a class="btn" href="#/">Til forsiden</a></div></div>` }
+  if(my !== rendering || html==='') return;
   const y = reload ? 0 : window.scrollY;
   document.getElementById('app').innerHTML = html; window.scrollTo(0,y);
 }
@@ -719,22 +937,65 @@ window.addEventListener('hashchange', ()=>render(true));
 
 /* ===================== Events ===================== */
 document.addEventListener('input', e=>{
-  const el = e.target;
-  if(el.dataset.ks!==undefined){ const [col,id]=el.dataset.doc.split('|'); const o=docObj(col,id); const a=[...(o.keySituations||[])]; a[+el.dataset.ks]={...a[+el.dataset.ks],[el.dataset.k]:el.value}; o.keySituations=a; queueSave(col,id,{keySituations:a}); return }
-  if(el.dataset.role!==undefined){ const [col,id]=el.dataset.doc.split('|'); const o=docObj(col,id); const a=[...(o.roles||[])]; a[+el.dataset.role]={...a[+el.dataset.role],[el.dataset.k]:el.value}; o.roles=a; queueSave(col,id,{roles:a}); return }
-  if(el.dataset.f && el.dataset.doc && el.tagName!=='BUTTON'){ const [col,id]=el.dataset.doc.split('|'); setField(col,id,el.dataset.f, el.value) }
+  const el = e.target; if(!el.dataset.doc) return;
+  const [col,id]=el.dataset.doc.split('|');
+  if(el.dataset.ks!==undefined){ const o=docObj(col,id); const a=[...(o.keySituations||[])]; a[+el.dataset.ks]={...a[+el.dataset.ks],[el.dataset.k]:el.value}; o.keySituations=a; queueSave(col,id,{keySituations:a}); return }
+  if(el.dataset.role!==undefined){ const o=docObj(col,id); const a=[...(o.roles||[])]; a[+el.dataset.role]={...a[+el.dataset.role],[el.dataset.k]:el.value}; o.roles=a; queueSave(col,id,{roles:a}); return }
+  if(el.dataset.f && el.tagName!=='BUTTON'){ const v = el.type==='number' && el.dataset.f==='bib' ? Number(el.value) : el.value; setField(col,id,el.dataset.f,v) }
 });
+
+const val = id => (document.getElementById(id)?.value||'').trim();
+const lmsg = (html, cls='err') => { const m=document.getElementById('lmsg'); if(m) m.innerHTML = html ? `<div class="${cls}">${html}</div>` : '' };
 
 document.addEventListener('click', async e=>{
   const b = e.target.closest('[data-act]'); if(!b) return;
   const act=b.dataset.act, id=b.dataset.id, v=b.dataset.v;
   const docRef = () => b.dataset.doc.split('|');
-  switch(act){
-    case 'home': e.preventDefault(); sess.set({role:null}); location.hash='#/'; if(location.hash==='#/') render(); break;
-    case 'role': { sess.set({role:b.dataset.role}); const s=sess.get();
-      location.hash = b.dataset.role==='kaptajn' ? '#/kaptajn' : (s.riderId && rider(s.riderId) ? `#/rytter/${s.riderId}` : '#/rytter'); break }
-    case 'pickrider': sess.set({role:'rytter',riderId:id}); location.hash=`#/rytter/${id}`; break;
+  try{ switch(act){
+    case 'front': break; // almindeligt link til forsiden
     case 'tab': ui.tab[b.dataset.k]=v; render(false); break;
+    case 'logintab': ui.loginTab=v; render(false); break;
+
+    /* --- auth --- */
+    case 'login': case 'signup': {
+      const em=val('le'), pw=document.getElementById('lp').value; if(!em||!pw){ lmsg('Skriv e-mail og adgangskode.'); break }
+      b.disabled=true; lmsg('');
+      try{ act==='login' ? await fb.signInWithEmailAndPassword(auth,em,pw) : await fb.createUserWithEmailAndPassword(auth,em,pw);
+        location.hash = b.dataset.next || '#/hold'; if(location.hash===(b.dataset.next||'#/hold')) render(true) }
+      catch(err){ lmsg(esc(fbMsg(err))); b.disabled=false } break }
+    case 'reset': { const em=val('le'); if(!em){ lmsg('Skriv din e-mail i feltet ovenfor først.'); break }
+      try{ await fb.sendPasswordResetEmail(auth,em); lmsg('Vi har sendt et link til at nulstille koden – tjek også spam.','ok') }catch(err){ lmsg(esc(fbMsg(err))) } break }
+    case 'pastelink': { const t=val('jl'); const m=t.match(/#\/join\/[^\s]+/); if(!m){ lmsg('Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”.'); break } location.hash=m[0]; break }
+    case 'logout': await fb.signOut(auth); ctx=null; toast('Du er logget ud'); location.hash='#/'; render(true); break;
+
+    /* --- hold --- */
+    case 'newteam': { const name=val('tn'); if(!name){ toast('Giv holdet et navn'); break }
+      const tid = rid(20); b.disabled=true;
+      await fb.setDoc(fb.doc(db,'teams/'+tid), {name, season:val('ts'), dsUids:[user().uid], ownerEmail:user().email, createdAt:Date.now()});
+      toast('Hold oprettet 🚴'); location.hash='#/t/'+tid; break }
+    case 'importcal': { const have=new Set(S.races.map(r=>r.id));
+      const ops = CAL_2027.filter(r=>!have.has(r.id)).map(r=>({path:`${tpath()}/races/${r.id}`,data:r}));
+      await D.batch(ops); toast(`${ops.length} løb importeret`); render(true); break }
+    case 'delteam': { if(!await confirmBox('Slet hold?',`${esc(S.team.name)} og alt holdets data slettes permanent.`,'Slet hold')) break;
+      const ops = await wipeTeamOps(ctx.teamId, TEAM_COLS); await D.batch(ops); await D.del(tpath()); ctx=null; toast('Holdet er slettet'); location.hash='#/hold'; break }
+
+    /* --- ryttere (DS) --- */
+    case 'addrider': { const name=val('nname'); if(!name){ toast('Skriv et navn'); break }
+      const id_='r-'+slug(name).slice(0,20)+'-'+rid(4).toLowerCase(); const code=rid(10);
+      await D.batch([{path:`${tpath()}/riders/${id_}`,data:{bib:Number(val('nbib'))||((S.riders.at(-1)?.bib||10)+1),name,type:val('ntype')}},{path:`${tpath()}/codes/${id_}`,data:{code}}]);
+      toast(`${name} tilføjet`); await render(true); setTimeout(()=>document.getElementById('nname')?.focus(),50); break }
+    case 'copylink': { const r=rider(id); if(!S.codes[id]){ const code=rid(10); await D.set(`${tpath()}/codes/${id}`,{code}); S.codes[id]=code }
+      const txt = `Hej ${r.name.split(' ')[0]} 🚴 Her er dit personlige RaceBrief-link til ${teamName()}. Åbn det på din telefon – så er du logget ind:\n${joinLink(r)}`;
+      if(navigator.share){ try{ await navigator.share({text:txt}); break }catch{} }
+      await copyText(txt,'Link kopieret – send det privat til rytteren'); break }
+    case 'resetaccess': { const r=rider(id); if(!await confirmBox('Nulstil adgang?',`${esc(r.name)} logges ud på alle enheder og skal have et nyt link.`,'Nulstil')) break;
+      const code=rid(10); const ops=[{path:`${tpath()}/codes/${id}`,data:{code}}, ...S.members.filter(m=>m.riderId===id).map(m=>({del:true,path:`${tpath()}/members/${m.id}`}))];
+      await D.batch(ops); toast('Adgang nulstillet – send det nye link'); render(true); break }
+    case 'delrider': { const r=rider(id); if(!await confirmBox('Slet rytter?',`${esc(r.name)} og rytterens besvarelser slettes.`,'Slet')) break;
+      const ops=[{del:true,path:`${tpath()}/riders/${id}`},{del:true,path:`${tpath()}/codes/${id}`},...S.members.filter(m=>m.riderId===id).map(m=>({del:true,path:`${tpath()}/members/${m.id}`})),...Object.keys(S.entries).filter(k=>k.endsWith('__'+id)).map(k=>({del:true,path:`${tpath()}/entries/${k}`}))];
+      await D.batch(ops); toast('Rytter slettet'); render(true); break }
+
+    /* --- løb & oplæg --- */
     case 'score': { const [col,did]=docRef(); await saveNow(col,did,{[b.dataset.f]:Number(v)}); render(false); break }
     case 'check': { const [col,did]=docRef(); const o=docObj(col,did); const a=new Set(o.checklist||[]); a.has(v)?a.delete(v):a.add(v); await saveNow(col,did,{checklist:[...a]}); render(false); if(a.size===CHECK.length) toast('🚴 Klar til start – god fornøjelse!'); break }
     case 'appendfocus': { const [col,did]=docRef(); const o=docObj(col,did); const t=o.focus?o.focus.trim()+'\n'+v:v; await saveNow(col,did,{focus:t}); render(false); break }
@@ -743,16 +1004,18 @@ document.addEventListener('click', async e=>{
     case 'addrole': { const o=docObj('briefs',id); await saveNow('briefs',id,{roles:[...(o.roles||[]),{riderId:'',task:'',note:''}]}); render(false); break }
     case 'delrole': { const o=docObj('briefs',id); const a=[...(o.roles||[])]; a.splice(+b.dataset.i,1); await saveNow('briefs',id,{roles:a}); render(false); break }
     case 'roletask': { const o=docObj('briefs',id); const a=[...(o.roles||[])]; a[+b.dataset.i]={...a[+b.dataset.i],task:v}; await saveNow('briefs',id,{roles:a}); render(false); break }
-    case 'addks': { const o=docObj('briefs',id); const a=[...(o.keySituations||[])]; if(a.length<6){ a.push({km:'',type:v,text:''}); await saveNow('briefs',id,{keySituations:a}); render(false); setTimeout(()=>{ const ins=document.querySelectorAll(`[data-ks="${a.length-1}"][data-k="text"]`); ins[0]?.focus() },30) } break }
+    case 'addks': { const o=docObj('briefs',id); const a=[...(o.keySituations||[])]; if(a.length<6){ a.push({km:'',type:v,text:''}); await saveNow('briefs',id,{keySituations:a}); render(false); setTimeout(()=>{ document.querySelector(`[data-ks="${a.length-1}"][data-k="text"]`)?.focus() },30) } break }
     case 'delks': { const o=docObj('briefs',id); const a=[...(o.keySituations||[])]; a.splice(+b.dataset.i,1); await saveNow('briefs',id,{keySituations:a}); render(false); break }
     case 'followed': await saveNow('briefs',id,{followedPlan:v}); render(false); break;
-    case 'preview': { const r=race(id); const m=await modal(`<div class="kicker" style="color:var(--red)">Sådan ser rytterne det</div><h2>${esc(r.name)}</h2>${briefView(r,null)}<button class="btn block" data-m="no">Luk</button>`); break }
+    case 'preview': { const r=race(id); await modal(`<div class="kicker" style="color:var(--red)">Sådan ser rytterne det</div><h2>${esc(r.name)}</h2>${briefView(r,null)}<button class="btn block" data-m="no">Luk</button>`); break }
     case 'remind': { const r=race(id); const past=isPast(r); const miss=S.riders.filter(x=>{ const en=entry(id,x.id); return past?!(en.refl1||en.refl3):!en.focus });
-      const txt = past ? `Hej ${miss.map(x=>x.name.split(' ')[0]).join(', ')} 👋 Husk at udfylde jeres refleksion efter ${r.name} i RaceBrief – det tager 3 minutter. ${location.origin}${location.pathname}`
-                       : `Hej ${miss.map(x=>x.name.split(' ')[0]).join(', ')} 🚴 ${r.name} ${fmt(r.date)} – læs holdets oplæg og sæt jeres personlige fokus i RaceBrief: ${location.origin}${location.pathname}`;
-      try{ await navigator.clipboard.writeText(txt); toast('Påmindelse kopieret – sæt den ind i holdchatten') }catch{ await modal(`<h2>Påmindelse</h2><textarea readonly style="min-height:140px">${esc(txt)}</textarea><button class="btn block" style="margin-top:12px" data-m="no">Luk</button>`) } break }
+      const names = miss.map(x=>x.name.split(' ')[0]).join(', ');
+      const where = ctx.demo ? appUrl() : 'RaceBrief (åbn via dit personlige link)';
+      const txt = past ? `Hej ${names} 👋 Husk at udfylde jeres refleksion efter ${r.name} i ${where} – det tager 3 minutter.`
+                       : `Hej ${names} 🚴 ${r.name} ${fmt(r.date)} – læs holdets oplæg og sæt jeres personlige fokus i ${where}.`;
+      await copyText(txt,'Påmindelse kopieret – sæt den ind i holdchatten'); break }
     case 'ics': { const r=race(id); const d=(r.date||'').replace(/-/g,''); const end=new Date(toDate(r.endDate||r.date).getTime()+864e5); const de=`${end.getFullYear()}${String(end.getMonth()+1).padStart(2,'0')}${String(end.getDate()).padStart(2,'0')}`;
-      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RaceBrief//DA','BEGIN:VEVENT',`UID:${r.id}@racebrief`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').split('.')[0]}Z`,`DTSTART;VALUE=DATE:${d}`,`DTEND;VALUE=DATE:${de}`,`SUMMARY:🚴 ${r.name}`,`LOCATION:${r.location||''}`,`DESCRIPTION:${TEAM} – husk at læse oplægget i RaceBrief`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RaceBrief//DA','BEGIN:VEVENT',`UID:${r.id}@racebrief`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').split('.')[0]}Z`,`DTSTART;VALUE=DATE:${d}`,`DTEND;VALUE=DATE:${de}`,`SUMMARY:🚴 ${r.name}`,`LOCATION:${r.location||''}`,`DESCRIPTION:${teamName()} – husk at læse oplægget i RaceBrief`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
       const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); a.download=slug(r.name)+'.ics'; a.click(); break }
     case 'newrace': { const m=await modal(`<h2>Nyt løb</h2>
         <label class="lbl">Navn</label><input type="text" id="rn" placeholder="fx Grand Prix Odder">
@@ -760,27 +1023,28 @@ document.addEventListener('click', async e=>{
         <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Sted</label><input type="text" id="rl"></div><div style="width:110px"><label class="lbl">Km</label><input type="number" id="rk"></div></div>
         <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">Opret</button></div>`);
       if(!m) break; const name=m.querySelector('#rn').value.trim(), date=m.querySelector('#rd').value; if(!name||!date){ toast('Navn og dato skal udfyldes'); break }
-      const rid = slug(name)+'-'+date.slice(0,4)+'-'+Date.now().toString(36).slice(-4); const endDate=m.querySelector('#re').value;
-      await store.put('races',rid,{name,date,...(endDate?{endDate,profile:['Etapeløb']}:{profile:[]}),location:m.querySelector('#rl').value.trim(),distance:m.querySelector('#rk').value});
-      location.hash=`#/kaptajn/${rid}`; break }
+      const id_ = slug(name)+'-'+date.slice(0,4)+'-'+rid(4).toLowerCase(); const endDate=m.querySelector('#re').value;
+      await D.set(`${tpath()}/races/${id_}`,{name,date,...(endDate?{endDate,profile:['Etapeløb']}:{profile:[]}),location:m.querySelector('#rl').value.trim(),distance:m.querySelector('#rk').value});
+      location.hash=L.dRace(id_); break }
     case 'delrace': { if(!await confirmBox('Slet løb?','Løbet, oplægget og rytternes besvarelser slettes.','Slet')) break;
-      const ops=[{type:'del',c:'races',id},{type:'del',c:'briefs',id},...Object.keys(S.entries).filter(k=>k.startsWith(id+'__')).map(k=>({type:'del',c:'entries',id:k}))];
-      await store.bulk(ops); toast('Løb slettet'); location.hash='#/kaptajn'; break }
-    case 'demo': { b.disabled=true; b.textContent='Ruller…'; try{ await loadAll(); const old=[...S.races.filter(x=>x.demo).map(x=>({type:'del',c:'races',id:x.id})),...S.riders.filter(x=>x.demo).map(x=>({type:'del',c:'riders',id:x.id})),...Object.values(S.briefs).filter(x=>x.demo).map(x=>({type:'del',c:'briefs',id:x.id})),...Object.values(S.entries).filter(x=>x.demo).map(x=>({type:'del',c:'entries',id:x.id}))]; if(old.length) await store.bulk(old); sess.set({riderId:null}); await store.bulk(demoOps()); ui.tab={}; toast('🚴 Demodata klar!'); await render(true) }catch(err){ toast('Fejl: '+err.message); b.disabled=false; b.textContent='Generér demodata' } break }
-    case 'wipe': { if(!await confirmBox('Slet alt data?','Alle løb, ryttere, oplæg og besvarelser slettes permanent.','Slet alt')) break;
-      b.disabled=true; await loadAll();
-      const ops=[...S.races.map(x=>({type:'del',c:'races',id:x.id})),...S.riders.map(x=>({type:'del',c:'riders',id:x.id})),...Object.keys(S.briefs).map(k=>({type:'del',c:'briefs',id:k})),...Object.keys(S.entries).map(k=>({type:'del',c:'entries',id:k}))];
-      try{ await store.bulk(ops); sess.set({riderId:null}); toast('Alt data slettet'); await render(true) }catch(err){ toast('Fejl: '+err.message) } break }
-    case 'addrider': { const bib=document.getElementById('nbib').value, name=document.getElementById('nname').value.trim(), type=document.getElementById('ntype').value.trim();
-      if(!name){ toast('Skriv et navn'); break } const rid='r-'+slug(name)+'-'+Date.now().toString(36).slice(-3);
-      await store.put('riders',rid,{bib:Number(bib)||S.riders.length+11,name,type}); toast(`${name} tilføjet`); render(true); break }
-    case 'resetrole': try{ localStorage.removeItem('racebrief:session') }catch{} toast('Rolle nulstillet'); location.hash='#/'; break;
-  }
+      const ops=[{del:true,path:`${tpath()}/races/${id}`},{del:true,path:`${tpath()}/briefs/${id}`},...Object.keys(S.entries).filter(k=>k.startsWith(id+'__')).map(k=>({del:true,path:`${tpath()}/entries/${k}`}))];
+      await D.batch(ops); toast('Løb slettet'); location.hash=L.dHome(); break }
+
+    /* --- admin --- */
+    case 'demo': { b.disabled=true; b.textContent='Ruller…';
+      await D.batch(await wipeTeamOps(DEMO_TEAM,['races','riders','briefs','entries']));
+      await D.batch(demoOps()); ui.tab={}; ctx=null; toast('🚴 Demodata klar!'); render(true); break }
+    case 'wipedemo': { if(!await confirmBox('Slet demodata?','Demo-holdets løb, ryttere, oplæg og svar slettes. Rigtige hold berøres ikke.','Slet demo')) break;
+      await D.batch(await wipeTeamOps(DEMO_TEAM,['races','riders','briefs','entries'])); ctx=null; toast('Demodata slettet'); render(true); break }
+  } }catch(err){ console.error(err); toast('Fejl: '+fbMsg(err)); b.disabled=false }
 });
 
 /* ===================== Boot ===================== */
-await initStore();
-await render(true);
+try{ await initFirebase(); await render(true) }
+catch(e){
+  console.error(e); fbErr = fbMsg(e);
+  document.getElementById('app').innerHTML = `<div class="wrap"><div class="card" style="margin-top:40px;text-align:center"><h3>Kan ikke forbinde til RaceBrief</h3><p class="small muted">Tjek din internetforbindelse og prøv igen.</p><p class="small muted"><code>${esc(fbErr)}</code></p><button class="btn" onclick="location.reload()">Prøv igen</button></div></div>`;
+}
 </script>
 </body>
 </html>
