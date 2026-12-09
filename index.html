@@ -500,7 +500,7 @@ function vDemoPick(){
 }
 
 function vLogin(q){
-  const next = q.get('next') || '#/hold'; const tab = ui.loginTab || 'ds';
+  const next = q.get('next') || '#/'; const tab = ui.loginTab || 'ds';
   const ds = `
     <label class="lbl" style="margin-top:4px">E-mail</label><input type="text" inputmode="email" autocomplete="email" id="le" placeholder="ds@klub.dk">
     <label class="lbl">Adgangskode</label><input type="password" autocomplete="current-password" id="lp" placeholder="Mindst 6 tegn">
@@ -961,10 +961,10 @@ async function routeView(p, q, reload){
     if(!p[2]) return vRiderPick();
     return p[3] ? vRiderRace(p[3],q) : vRiderHome();
   }
-  if(p[0]==='login'){ if(isDSUser() && !q.get('next')) { location.replace('#/hold'); return '' } return vLogin(q) }
+  if(p[0]==='login'){ if(isDSUser() && !q.get('next')) { location.replace('#/'); return '' } return vLogin(q) }
   if(p[0]==='admin') return (p[1]==='t' && p[2]) ? await vAdminTeam(p[2]) : await vAdmin();
   if(p[0]==='join') return await vJoin(p[1],p[2],p[3]);
-  if(p[0]==='hold'){ if(!isDSUser()) return vLogin(new URLSearchParams('next=%23%2Fhold')); return await vMyTeams() }
+  if(p[0]==='hold'){ if(!isDSUser()) return vLogin(new URLSearchParams('')); return await vMyTeams() }
   if(p[0]==='t' && p[1]){
     const tid = p[1];
     if(p[2]==='r'){
@@ -1023,7 +1023,7 @@ document.addEventListener('click', async e=>{
       const em=val('le'), pw=document.getElementById('lp').value; if(!em||!pw){ lmsg('Skriv e-mail og adgangskode.'); break }
       b.disabled=true; lmsg('');
       try{ act==='login' ? await fb.signInWithEmailAndPassword(auth,em,pw) : await fb.createUserWithEmailAndPassword(auth,em,pw);
-        location.hash = b.dataset.next || '#/hold'; if(location.hash===(b.dataset.next||'#/hold')) render(true) }
+        const to = b.dataset.next || '#/'; if(location.hash===to || (to==='#/' && !location.hash)) render(true); else location.hash = to }
       catch(err){ lmsg(esc(fbMsg(err))); b.disabled=false } break }
     case 'reset': { const em=val('le'); if(!em){ lmsg('Skriv din e-mail i feltet ovenfor først.'); break }
       try{ await fb.sendPasswordResetEmail(auth,em); lmsg('Vi har sendt et link til at nulstille koden – tjek også spam.','ok') }catch(err){ lmsg(esc(fbMsg(err))) } break }
