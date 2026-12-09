@@ -44,4 +44,4 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 
 ## Bemærk
 - Løbsdatoer for 2027 er *forventede* – tjek DCU's løbskalender.
-- Demodata bruger holdets navne, men placeringer, refleksioner og scores er opdigtede.
+- Demodata laver 5–10 tilfældige, fiktive ryttere hver gang den genereres.

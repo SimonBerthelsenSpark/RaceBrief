@@ -909,7 +909,7 @@ async function vAdmin(){
       <div class="row"><div class="grow"><b>Demo-holdet</b><div class="small muted">Adskilt fra rigtige hold · <code>teams/demo</code></div></div><a class="btn ghost sm" href="#/demo">Åbn ▶</a></div>
       <div class="stat" style="grid-template-columns:repeat(4,1fr);margin-top:12px">${Object.entries(cnt).map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
       <button class="btn red block" style="margin-top:14px" data-act="demo">🚴 Generér demodata</button>
-      <p class="hint" style="margin-top:6px">Rydder demoen og lægger frisk data ind: 9 ryttere, sæson 2026 med evalueringer og sæson 2027.</p>
+      <p class="hint" style="margin-top:6px">Rydder demoen og lægger frisk data ind: 5–10 tilfældige ryttere, sæson 2026 med evalueringer og sæson 2027.</p>
       <button class="btn ghost block" style="color:var(--red);border-color:#f3c3c0;margin-top:6px" data-act="wipedemo">Slet demodata</button>
     </div>
     <div class="sec"><div class="sech"><h2>Rigtige hold</h2><small>${real.length} hold</small></div>
@@ -1005,11 +1005,23 @@ async function deleteTeamFully(tid){ await D.batch(await wipeTeamOps(tid, TEAM_C
 
 /* ===================== Demo data ===================== */
 function demoOps(){
-  const riders = [
-    ['r-holger',11,'Holger Errebo','Rouleur'],['r-jens',12,'Jens Christian Schmidt','Sprinter'],['r-christian',13,'Christian Andersen','Lead-out'],
-    ['r-mads',14,'Mads Eskelund','Klatrer'],['r-hjalte',15,'Hjalte Kryger','Udbrudsrytter'],['r-nikolaj',16,'Nikolaj Solsbæk','Allrounder'],
-    ['r-charlie',17,'Charlie Warming','Enkeltstart'],['r-mathias',18,'Mathias Hellegaard Christensen','Puncheur'],['r-lucas',19,'Lucas Hedensted','Hjælperytter']
-  ].map(([id,bib,name,type])=>({id,bib,name,type}));
+  // 5–10 tilfældige (fiktive) ryttere hver gang
+  const FIRST = ['Anton','Oscar','William','Noah','Emil','Victor','Magnus','Frederik','Elias','Lucas','Alfred','Carl','Malthe','August','Oliver','Aksel','Villads','Valdemar','Johan','Sebastian','Theo','Laurits','Bertram','Asger','Mikkel','Rasmus','Tobias','Kasper','Jonas','Storm','Silas','Gustav','Mathias','Marius','Benjamin','Albert','Viggo','Konrad','Esben','Felix'];
+  const LAST = ['Nørgaard','Bach','Holm','Dahl','Kjær','Lund','Winther','Bruun','Riis','Brandt','Thygesen','Vestergaard','Søgaard','Lauridsen','Juhl','Mølgaard','Ravn','Krogh','Bech','Skov','Damgaard','Kirkegaard','Haugaard','Overgaard','Lykke','Storgaard','Bisgaard','Kragh','Toft','Fogh','Sandahl','Mejlby','Iversen','Hvidberg','Lindholm','Borup','Engelbrecht','Svendsen','Aagaard','Bundgaard'];
+  const TYPES = ['Rouleur','Sprinter','Lead-out','Klatrer','Udbrudsrytter','Allrounder','Enkeltstart','Puncheur','Hjælperytter','Allrounder'];
+  const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [b[i],b[j]]=[b[j],b[i]] } return b };
+  const n = 5 + Math.floor(Math.random()*6);
+  const fn = shuffle(FIRST).slice(0,n), ln = shuffle(LAST).slice(0,n);
+  const riders = fn.map((f,i)=>({id:`r-${i+1}`, bib:11+i, name:`${f} ${ln[i]}`, type:TYPES[i]}));
+  // Rollerne i demo-teksterne er skrevet til 9 "pladser" – de fordeles på de tilfældige ryttere
+  const slot = k => riders[k < n ? k : k % n];
+  const OLD = [['r-holger',0],['r-jens',1],['r-christian',2],['r-mads',3],['r-hjalte',4],['r-nikolaj',5],['r-charlie',6],['r-mathias',7],['r-lucas',8]];
+  const NAMES = [['Jens Christian',1],['Christian',2],['Holger',0],['Mads',3],['Hjalte',4],['Nikolaj',5],['Charlie',6],['Mathias',7],['Lucas',8]];
+  const remap = obj => { let t = JSON.stringify(obj);
+    OLD.forEach(([o,k])=>{ t = t.split(`"${o}"`).join(`"§id${k}§"`) });
+    NAMES.forEach(([o,k])=>{ t = t.replace(new RegExp(o+'(?![a-zæøå])','g'), `§nm${k}§`) });
+    t = t.replace(/§id(\d)§/g, (_,k)=>slot(+k).id).replace(/§nm(\d)§/g, (_,k)=>slot(+k).name.split(' ')[0]);
+    return JSON.parse(t) };
   const races = [
     {id:'dm-tt-2026',name:'DM Enkeltstart U19',short:'DM ITT',date:'2026-06-26',location:'Herning',profile:['Enkeltstart','Fladt'],distance:'',info:'DM 2026 i Herning. Opvarmning på rulle – vær ved rampen 10 min før starttid.'},
     {id:'dm-rr-2026',name:'DM Linjeløb U19',short:'DM',date:'2026-06-28',location:'Herning',profile:['Kuperet'],distance:'',info:'Linjeløbet kørte på rundstrækning i og omkring Herning – mange gentagelser af de samme nøglepunkter.'},
@@ -1029,21 +1041,23 @@ function demoOps(){
     r2:['Jeg mistede positionen før sidste sving – skulle have flyttet mig 2 km tidligere.','Jeg brugte for mange kræfter på at lukke et hul, der ikke var vigtigt.','Jeg åbnede for hårdt og betalte for det til sidst.','Jeg skulle have sagt fra højt i stedet for at følge et angreb alene.','Jeg glemte at spise i den hektiske periode midt i løbet.'],
     r3:['Positionering vinder løb – vær foran FØR det bliver hårdt.','Tro på planen også når det ser kaotisk ud.','Sig det højt i feltet – holdkammeraterne kan ikke læse tanker.','Pacing: de første 3 minutter afgør de sidste 3.','Spise efter uret, ikke efter følelsen.','Brug holdet – vi er stærkere samlet.']
   };
+  const B = remap(briefs), P = remap(pool);
   const tp = 'teams/'+DEMO_TEAM; const ops = [{path:tp, data:{name:DEMO_NAME, season:'2027', demo:true}}];
   riders.forEach(r=>ops.push({path:`${tp}/riders/${r.id}`,data:r}));
   races.forEach(r=>ops.push({path:`${tp}/races/${r.id}`,data:r}));
-  Object.entries(briefs).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
-  const placements = {'dm-tt-2026':[25,31,38,22,40,27,9,18,44],'dm-rr-2026':[48,12,41,'DNF',57,29,33,19,62],'odder-2026':[22,6,17,2,28,9,14,5,31]};
+  Object.entries(B).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
+  const plc = () => { const a = shuffle(Array.from({length:60},(_,i)=>i+1)).slice(0,n).sort((x,y)=>x-y); const o = shuffle(a); if(Math.random()<.5) o[Math.floor(Math.random()*n)]='DNF'; return o };
+  const placements = {'dm-tt-2026':plc(),'dm-rr-2026':plc(),'odder-2026':plc()};
   ['dm-tt-2026','dm-rr-2026','odder-2026'].forEach((race_,ri)=>{
     riders.forEach((x,i)=>{
       const R = rng(hashStr(race_+x.id)); let k=0; const pick = a => a[(i*3+ri*2+(k++)) % a.length];
       const skip = (ri===2 && (i===4||i===6));
-      const base = {raceId:race_,riderId:x.id,focus:pick(pool.focus),placement:String(placements[race_][i]),checklist:CHECK.map(c=>c[0])};
-      if(!skip) Object.assign(base,{refl1:pick(pool.r1),refl2:pick(pool.r2),refl3:pick(pool.r3),scoreOwn:5+Math.floor(R()*5),scoreTeam:5+Math.floor(R()*5),scoreCoop:(ri===1?4:6)+Math.floor(R()*4)});
+      const base = {raceId:race_,riderId:x.id,focus:pick(P.focus),placement:String(placements[race_][i]),checklist:CHECK.map(c=>c[0])};
+      if(!skip) Object.assign(base,{refl1:pick(P.r1),refl2:pick(P.r2),refl3:pick(P.r3),scoreOwn:5+Math.floor(R()*5),scoreTeam:5+Math.floor(R()*5),scoreCoop:(ri===1?4:6)+Math.floor(R()*4)});
       ops.push({path:`${tp}/entries/${race_}__${x.id}`,data:base});
     });
   });
-  ['r-jens','r-christian','r-holger','r-lucas'].forEach((id,i)=>ops.push({path:`${tp}/entries/meldgaard-2027__${id}`,data:{raceId:'meldgaard-2027',riderId:id,focus:pool.focus[[3,6,0,2][i]],checklist:CHECK.slice(0,3+i*2).map(c=>c[0])}}));
+  [...new Set([slot(1).id, slot(2).id, slot(0).id, riders[n-1].id])].forEach((id,i)=>ops.push({path:`${tp}/entries/meldgaard-2027__${id}`,data:{raceId:'meldgaard-2027',riderId:id,focus:P.focus[[3,6,0,2][i]],checklist:CHECK.slice(0,3+i*2).map(c=>c[0])}}));
   return ops;
 }
 async function wipeTeamOps(tid, cols){
