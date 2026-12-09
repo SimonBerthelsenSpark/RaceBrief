@@ -198,6 +198,17 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 @media(max-width:380px){.hero h1{font-size:46px}.rolecard h3{font-size:20px}.ks{grid-template-columns:30px 64px 1fr 28px;gap:6px}}
 
 /* ---- v2: forside, login, demo ---- */
+.addrow{display:grid;grid-template-columns:64px 1fr auto;gap:8px}
+.addrow input{padding:11px 10px}.addrow .btn{padding:11px 14px;white-space:nowrap}
+.rlist{padding:4px 14px}
+.rrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.rrow:first-child{border-top:0}
+.rrow .bib{width:42px;height:36px;font-size:20px}
+.rrow b{display:block;font-size:15px;line-height:1.25}
+.rsub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:#e0b400}.dot.on{background:var(--green)}
+.iconbtn{flex:none;display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px}
+.iconbtn.more{font-size:18px;line-height:1;padding:6px 10px;color:var(--muted)}
 .logoutbtn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:8px 12px;white-space:nowrap}
 .rolepill{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:380px){.logo{font-size:19px}.logo svg{width:22px}}
@@ -786,20 +797,21 @@ function vDsRace(raceId,q){
 /* ---------- DS: ryttere & holdindstillinger ---------- */
 const joinLink = r => `${appUrl()}#/join/${ctx.teamId}/${r.id}/${S.codes[r.id]||''}`;
 function vRidersAdmin(){
+  const n = S.riders.length, online = S.riders.filter(r=>S.members.some(m=>m.riderId===r.id)).length;
   return `${topbar()}<div class="wrap"><div class="sec">
     <a class="back" style="color:var(--muted)" href="${L.dHome()}">‹ ${esc(teamName())}</a>
-    <h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:10px 0 6px;font-size:32px;line-height:1">Ryttere</h2>
-    <p class="small muted" style="margin:0 0 14px">Hver rytter får sit <b>eget link</b>, der logger dem ind på telefonen. De ser holdets oplæg og kun deres egne svar. Send linket privat (sms/besked) – ikke i holdchatten.</p>
-    <div class="card"><b>+ Tilføj rytter</b>
-      <div class="row" style="gap:8px;margin-top:10px"><input type="number" id="nbib" placeholder="Nr." style="width:80px"><input type="text" id="nname" placeholder="Fulde navn" class="grow"></div>
-      <input type="text" id="ntype" placeholder="Type – fx Sprinter, Rouleur (valgfri)" style="margin-top:8px">
-      <button class="btn red block" style="margin-top:10px" data-act="addrider">Tilføj</button></div>
-    ${S.riders.map(r=>{ const conn = S.members.filter(m=>m.riderId===r.id).length;
-      return `<div class="card"><div class="ridermgr"><input type="number" data-doc="riders|${r.id}" data-f="bib" value="${esc(r.bib)}" aria-label="Startnummer"><input type="text" data-doc="riders|${r.id}" data-f="name" value="${esc(r.name)}" aria-label="Navn"></div>
-        <input type="text" style="margin-top:8px" data-doc="riders|${r.id}" data-f="type" value="${esc(r.type)}" placeholder="Type (valgfri)">
-        <div class="row" style="margin-top:10px"><span class="tag ${conn?'green':'yellow'}">${conn?`✓ Logget ind (${conn} enhed${conn>1?'er':''})`:'Ikke logget ind endnu'}</span></div>
-        <div class="mini"><button class="btn sm" data-act="copylink" data-id="${r.id}">🔗 Kopiér personligt link</button><button class="btn ghost sm" data-act="resetaccess" data-id="${r.id}">Nulstil adgang</button><button class="btn ghost sm" style="color:var(--red)" data-act="delrider" data-id="${r.id}">Slet</button></div>
-      </div>` }).join('') || '<p class="empty">Ingen ryttere endnu.</p>'}
+    <div class="row" style="margin:10px 0 4px;align-items:baseline"><h2 class="grow" style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:32px;line-height:1">Ryttere</h2>${n?`<span class="small muted">${online}/${n} logget ind</span>`:''}</div>
+    <p class="small muted" style="margin:0 0 14px">Kopiér hver rytters personlige link og send det privat. Linket logger rytteren ind på telefonen.</p>
+    <div class="card" style="padding:12px">
+      <div class="addrow"><input type="number" id="nbib" placeholder="Nr."><input type="text" id="nname" placeholder="Navn på ny rytter" enterkeyhint="done"><button class="btn red" data-act="addrider" aria-label="Tilføj rytter">+ Tilføj</button></div>
+    </div>
+    ${n ? `<div class="card rlist">${S.riders.map(r=>{ const conn = S.members.filter(m=>m.riderId===r.id).length;
+      return `<div class="rrow">
+        <div class="bib">${esc(r.bib)}</div>
+        <div class="grow" style="min-width:0"><b>${esc(r.name)}</b><span class="rsub"><i class="dot ${conn?'on':''}"></i>${conn?'Logget ind':'Ikke logget ind'}${r.type?` · ${esc(r.type)}`:''}</span></div>
+        <button class="iconbtn" data-act="copylink" data-id="${r.id}" title="Kopiér personligt link">🔗<span>Link</span></button>
+        <button class="iconbtn more" data-act="editrider" data-id="${r.id}" title="Redigér" aria-label="Redigér ${esc(r.name)}">⋯</button>
+      </div>` }).join('')}</div>` : '<p class="empty" style="text-align:center">Ingen ryttere endnu – tilføj den første ovenfor.</p>'}
   </div></div>${homeFab()}${foot()}`;
 }
 function vTeamSettings(){
@@ -1008,6 +1020,7 @@ document.addEventListener('input', e=>{
 const val = id => (document.getElementById(id)?.value||'').trim();
 const lmsg = (html, cls='err') => { const m=document.getElementById('lmsg'); if(m) m.innerHTML = html ? `<div class="${cls}">${html}</div>` : '' };
 
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.target.id==='nname'||e.target.id==='nbib')){ e.preventDefault(); document.querySelector('[data-act=addrider]')?.click() } });
 document.addEventListener('click', async e=>{
   const b = e.target.closest('[data-act]'); if(!b) return;
   const act=b.dataset.act, id=b.dataset.id, v=b.dataset.v;
@@ -1043,10 +1056,19 @@ document.addEventListener('click', async e=>{
     /* --- ryttere (DS) --- */
     case 'addrider': { const name=val('nname'); if(!name){ toast('Skriv et navn'); break }
       const id_='r-'+slug(name).slice(0,20)+'-'+rid(4).toLowerCase(); const code=rid(10);
-      await D.batch([{path:`${tpath()}/riders/${id_}`,data:{bib:Number(val('nbib'))||((S.riders.at(-1)?.bib||10)+1),name,type:val('ntype')}},{path:`${tpath()}/codes/${id_}`,data:{code}}]);
+      await D.batch([{path:`${tpath()}/riders/${id_}`,data:{bib:Number(val('nbib'))||((S.riders.at(-1)?.bib||10)+1),name,type:''}},{path:`${tpath()}/codes/${id_}`,data:{code}}]);
       toast(`${name} tilføjet`); await render(true); setTimeout(()=>document.getElementById('nname')?.focus(),50); break }
     case 'copylink': { const r=rider(id); if(!S.codes[id]){ const code=rid(10); await D.set(`${tpath()}/codes/${id}`,{code}); S.codes[id]=code }
       await copyText(joinLink(r),'🔗 Link kopieret til udklipsholderen'); break }
+    case 'editrider': { const r=rider(id); const conn=S.members.filter(m=>m.riderId===id).length;
+      const m=await modal(`<h2>Redigér rytter</h2>
+        <div class="row" style="gap:8px"><div style="width:84px"><label class="lbl">Nr.</label><input type="number" id="eb" value="${esc(r.bib)}"></div><div class="grow"><label class="lbl">Navn</label><input type="text" id="en" value="${esc(r.name)}"></div></div>
+        <label class="lbl">Type <small>(valgfri)</small></label><input type="text" id="et" value="${esc(r.type)}" placeholder="fx Sprinter, Rouleur">
+        <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">Gem</button></div>
+        <hr class="d"><div class="small muted" style="margin-bottom:8px">${conn?`Logget ind på ${conn} enhed${conn>1?'er':''}.`:'Ikke logget ind endnu.'}</div>
+        <div class="row" style="gap:8px"><button class="btn ghost sm grow" data-m="no" data-act="resetaccess" data-id="${id}">Nulstil adgang</button><button class="btn ghost sm grow" style="color:var(--red)" data-m="no" data-act="delrider" data-id="${id}">Slet rytter</button></div>`);
+      if(!m) break; const name=m.querySelector('#en').value.trim(); if(!name){ toast('Navn mangler'); break }
+      await saveNow('riders',id,{bib:Number(m.querySelector('#eb').value)||r.bib,name,type:m.querySelector('#et').value.trim()}); toast('Gemt'); render(true); break }
     case 'resetaccess': { const r=rider(id); if(!await confirmBox('Nulstil adgang?',`${esc(r.name)} logges ud på alle enheder og skal have et nyt link.`,'Nulstil')) break;
       const code=rid(10); const ops=[{path:`${tpath()}/codes/${id}`,data:{code}}, ...S.members.filter(m=>m.riderId===id).map(m=>({del:true,path:`${tpath()}/members/${m.id}`}))];
       await D.batch(ops); toast('Adgang nulstillet – send det nye link'); render(true); break }
