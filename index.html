@@ -33,7 +33,7 @@ a{color:inherit}
 .top .sp{flex:1}
 .rolepill{display:flex;align-items:center;gap:8px;background:var(--asphalt3);border:0;color:#fff;border-radius:999px;padding:6px 8px 6px 12px;font-size:13px;font-weight:600}
 .rolepill span.sw{background:var(--red);border-radius:999px;padding:3px 9px;font-size:12px}
-.savedot{width:8px;height:8px;border-radius:50%;background:#3a3f4b;transition:background .3s}
+.savedot{flex:none;width:8px;height:8px;border-radius:50%;background:#3a3f4b;transition:background .3s}
 .savedot.saving{background:var(--yellow)} .savedot.ok{background:var(--green)}
 .stripe{height:4px;background:repeating-linear-gradient(90deg,var(--red) 0 40px,var(--asphalt) 40px 44px,#fff 44px 84px,var(--asphalt) 84px 88px)}
 
@@ -198,6 +198,9 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 @media(max-width:380px){.hero h1{font-size:46px}.rolecard h3{font-size:20px}.ks{grid-template-columns:30px 64px 1fr 28px;gap:6px}}
 
 /* ---- v2: forside, login, demo ---- */
+.logoutbtn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:8px 12px;white-space:nowrap}
+.rolepill{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:380px){.logo{font-size:19px}.logo svg{width:22px}}
 .frontbtns{display:grid;gap:12px;margin-top:-36px;position:relative;z-index:2}
 .bigbtn{display:flex;align-items:center;gap:16px;border:0;border-radius:20px;padding:20px 18px;text-align:left;text-decoration:none;box-shadow:var(--shadow);background:#fff;color:var(--ink)}
 .bigbtn .ico{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center}
@@ -395,6 +398,7 @@ const I = {
   bike:`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M15 6h2l1.5 11M5.5 17 9 9h7M9 9l3.5 8h6"/></svg>`,
   flag:`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V4M4 4h13l-2 4 2 4H4"/></svg>`,
   lock:`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+  out:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>`,
   play:`<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`,
   gear:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
   logo:`<svg width="28" height="28" viewBox="0 0 64 64"><path d="M8 44 L22 24 L32 36 L42 18 L56 44" fill="none" stroke="#e2231a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>`
@@ -419,19 +423,20 @@ function elevSvg(r, h=76){
 /* ===================== Layout ===================== */
 function topbar(){
   let pill = '';
-  if(ctx && ctx.role==='rider' && rider(ctx.riderId)){ const r=rider(ctx.riderId); pill = `#${esc(r.bib)} ${esc(r.name.split(' ')[0])}` }
+  if(ctx && ctx.role==='rider' && rider(ctx.riderId)){ const r=rider(ctx.riderId); pill = user() ? `#${esc(r.bib)}` : `#${esc(r.bib)} ${esc(r.name.split(' ')[0])}` }
   else if(ctx && ctx.role==='ds') pill = 'DS';
   return `<header class="top"><div class="wrap">
     <a class="logo" href="#/" data-act="front">${I.logo}Race<b>Brief</b></a><div class="sp"></div>
     <span class="savedot" title="Gem-status"></span>
-    ${pill ? `<a class="rolepill" href="#/" data-act="front" style="text-decoration:none">${pill}<span class="sw">Forside</span></a>` : ''}
+    ${pill ? `<a class="rolepill" href="#/" data-act="front" style="text-decoration:none">${pill}</a>` : ''}
+    ${user() ? `<button class="logoutbtn" data-act="logout">${I.out}Log ud</button>` : ''}
   </div></header><div class="stripe"></div>
   ${ctx?.demo ? `<div class="demobar"><div class="wrap">▶ DEMO · ${esc(DEMO_NAME)} – data deles med alle der tester</div></div>` : ''}`;
 }
 const plainTop = () => { ctx = null; return topbar() };
-const foot = () => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="#/">Forside</a> · <a href="#/admin">Admin</a></div>`;
+const foot = () => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="#/">Forside</a></div>`;
 const homeFab = () => ctx?.demo ? `<a class="fab" href="#/demo">↺ Skift rolle</a>` : `<a class="fab" href="#/">⌂ Forside</a>`;
-const emptyDemo = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Demoen er tom</h3><p class="muted small">Admin skal generere demodata først.</p><a class="btn red" href="#/admin">Til admin</a></div>`;
+const emptyDemo = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Demoen er tom</h3><p class="muted small">Der er ingen demodata lige nu – prøv igen senere.</p><a class="btn red" href="#/">Til forsiden</a></div>`;
 const heroSmall = (kicker, title, sub='') => `<section class="hero" style="padding-bottom:58px"><div class="chev">›››</div><div class="wrap"><div class="kicker">${kicker}</div><h1 style="font-size:44px">${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
 
 function raceRow(r, href, extraTags=''){
@@ -501,7 +506,6 @@ function vLogin(q){
 async function vMyTeams(){
   const u = user();
   const teams = (await D.list('teams', ['dsUids','array-contains',u.uid])).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  const isAdm = await isAdmin();
   return `${plainTop()}${heroSmall('Logget ind som '+esc(u.email),'Mine <em>hold</em>')}
   <div class="wrap"><div class="authcard">
     ${teams.length ? teams.map(t=>`<a class="teamcard" style="box-shadow:none;border:1.5px solid var(--line)" href="#/t/${t.id}"><div class="jersey">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div><div class="grow"><b>${esc(t.name)}</b><small>Sæson ${esc(t.season||'')}</small></div><span class="arrow">›</span></a>`).join('') : '<p class="muted" style="margin-top:0">Du har ingen hold endnu – opret dit første herunder.</p>'}
@@ -510,7 +514,7 @@ async function vMyTeams(){
     <label class="lbl">Sæson</label><input type="text" id="ts" value="${new Date().getMonth()>=9 ? new Date().getFullYear()+1 : new Date().getFullYear()}">
     <button class="btn red block" style="margin-top:12px" data-act="newteam">+ Opret hold</button>
   </div>
-  <div class="row" style="gap:8px;margin-top:16px">${isAdm?`<a class="btn ghost grow" href="#/admin">${I.gear} Admin</a>`:''}<button class="btn ghost grow" data-act="logout">Log ud</button></div>
+  <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-act="logout">Log ud</button></div>
   </div>${foot()}`;
 }
 
@@ -779,7 +783,7 @@ function vRidersAdmin(){
       return `<div class="card"><div class="ridermgr"><input type="number" data-doc="riders|${r.id}" data-f="bib" value="${esc(r.bib)}" aria-label="Startnummer"><input type="text" data-doc="riders|${r.id}" data-f="name" value="${esc(r.name)}" aria-label="Navn"></div>
         <input type="text" style="margin-top:8px" data-doc="riders|${r.id}" data-f="type" value="${esc(r.type)}" placeholder="Type (valgfri)">
         <div class="row" style="margin-top:10px"><span class="tag ${conn?'green':'yellow'}">${conn?`✓ Logget ind (${conn} enhed${conn>1?'er':''})`:'Ikke logget ind endnu'}</span></div>
-        <div class="mini"><button class="btn sm" data-act="copylink" data-id="${r.id}">🔗 ${isPhone()?'Del':'Kopiér'} personligt link</button><button class="btn ghost sm" data-act="resetaccess" data-id="${r.id}">Nulstil adgang</button><button class="btn ghost sm" style="color:var(--red)" data-act="delrider" data-id="${r.id}">Slet</button></div>
+        <div class="mini"><button class="btn sm" data-act="copylink" data-id="${r.id}">🔗 Kopiér personligt link</button><button class="btn ghost sm" data-act="resetaccess" data-id="${r.id}">Nulstil adgang</button><button class="btn ghost sm" style="color:var(--red)" data-act="delrider" data-id="${r.id}">Slet</button></div>
       </div>` }).join('') || '<p class="empty">Ingen ryttere endnu.</p>'}
   </div></div>${homeFab()}${foot()}`;
 }
@@ -1009,7 +1013,10 @@ document.addEventListener('click', async e=>{
     case 'reset': { const em=val('le'); if(!em){ lmsg('Skriv din e-mail i feltet ovenfor først.'); break }
       try{ await fb.sendPasswordResetEmail(auth,em); lmsg('Vi har sendt et link til at nulstille koden – tjek også spam.','ok') }catch(err){ lmsg(esc(fbMsg(err))) } break }
     case 'pastelink': { const t=val('jl'); const m=t.match(/#\/join\/[^\s]+/); if(!m){ lmsg('Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”.'); break } location.hash=m[0]; break }
-    case 'logout': await fb.signOut(auth); ctx=null; toast('Du er logget ud'); location.hash='#/'; render(true); break;
+    case 'logout': {
+      const anon = user()?.isAnonymous;
+      if(anon && !await confirmBox('Log ud?','Du skal bruge dit personlige link fra din DS for at logge ind igen.','Log ud')) break;
+      await fb.signOut(auth); if(anon) LS.set('memberships', []); ctx=null; toast('Du er logget ud'); location.hash='#/'; render(true); break }
 
     /* --- hold --- */
     case 'newteam': { const name=val('tn'); if(!name){ toast('Giv holdet et navn'); break }
@@ -1025,8 +1032,7 @@ document.addEventListener('click', async e=>{
       await D.batch([{path:`${tpath()}/riders/${id_}`,data:{bib:Number(val('nbib'))||((S.riders.at(-1)?.bib||10)+1),name,type:val('ntype')}},{path:`${tpath()}/codes/${id_}`,data:{code}}]);
       toast(`${name} tilføjet`); await render(true); setTimeout(()=>document.getElementById('nname')?.focus(),50); break }
     case 'copylink': { const r=rider(id); if(!S.codes[id]){ const code=rid(10); await D.set(`${tpath()}/codes/${id}`,{code}); S.codes[id]=code }
-      const txt = `Hej ${r.name.split(' ')[0]} 🚴 Her er dit personlige RaceBrief-link til ${teamName()}. Åbn det på din telefon – så er du logget ind:\n${joinLink(r)}`;
-      await shareOrCopy(txt,'🔗 Link kopieret – send det privat til rytteren'); break }
+      await copyText(joinLink(r),'🔗 Link kopieret til udklipsholderen'); break }
     case 'resetaccess': { const r=rider(id); if(!await confirmBox('Nulstil adgang?',`${esc(r.name)} logges ud på alle enheder og skal have et nyt link.`,'Nulstil')) break;
       const code=rid(10); const ops=[{path:`${tpath()}/codes/${id}`,data:{code}}, ...S.members.filter(m=>m.riderId===id).map(m=>({del:true,path:`${tpath()}/members/${m.id}`}))];
       await D.batch(ops); toast('Adgang nulstillet – send det nye link'); render(true); break }
