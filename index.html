@@ -434,7 +434,7 @@ function topbar(){
   ${ctx?.demo ? `<div class="demobar"><div class="wrap">▶ DEMO · ${esc(DEMO_NAME)} – data deles med alle der tester</div></div>` : ''}`;
 }
 const plainTop = () => { ctx = null; return topbar() };
-const foot = () => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="#/">Forside</a></div>`;
+const foot = (onFront=false) => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering${onFront?'':'<br><a href="#/">Forside</a>'}</div>`;
 const homeFab = () => ctx?.demo ? `<a class="fab" href="#/demo">↺ Skift rolle</a>` : `<a class="fab" href="#/">⌂ Forside</a>`;
 const emptyDemo = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Demoen er tom</h3><p class="muted small">Der er ingen demodata lige nu – prøv igen senere.</p><a class="btn red" href="#/">Til forsiden</a></div>`;
 const heroSmall = (kicker, title, sub='') => `<section class="hero" style="padding-bottom:58px"><div class="chev">›››</div><div class="wrap"><div class="kicker">${kicker}</div><h1 style="font-size:44px">${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
@@ -466,7 +466,7 @@ async function vFront(){
     <div class="wrap"><div class="frontbtns">
       ${teams.map(t=>`<a class="bigbtn" href="#/t/${t.id}"><div class="ico" style="background:var(--red);color:#fff;font-family:var(--cond);font-weight:800;font-size:26px">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div><div><b>${esc(t.name)}</b><small>Sæson ${esc(t.season||'–')}</small></div><span class="go">›</span></a>`).join('')}
       <a class="bigbtn ${teams.length?'':'login'}" href="#/hold"><div class="ico" style="${teams.length?'background:#efece5;color:var(--ink);font-size:30px;font-weight:700':''}">${teams.length?'+':I.flag}</div><div><b>${teams.length?'Nyt hold':'Opret hold'}</b><small>${teams.length?'Opret eller administrér dine hold':'Hold, ryttere og løb'}</small></div><span class="go">›</span></a>
-    </div></div>${foot()}`;
+    </div></div>${foot(true)}`;
   }
 
   // --- Rytter logget ind (via personligt link): fokus på eget hold ---
@@ -474,7 +474,7 @@ async function vFront(){
     return `${plainTop()}${hero(esc(ms[0].teamName||'RaceBrief'), `Hej<br><em>${esc((ms[0].riderName||'rytter').split(' ')[0])}</em>`, 'Klar til næste løb? Se holdets plan og sæt dit fokus.')}
     <div class="wrap"><div class="frontbtns">
       ${ms.map(m=>`<a class="bigbtn" href="#/t/${esc(m.teamId)}/r"><div class="bib" style="width:52px;height:46px;font-size:24px">${esc(m.bib||'')}</div><div><b>Mine løb</b><small>${esc(m.riderName||'')} · ${esc(m.teamName||'')}</small></div><span class="go">›</span></a>`).join('')}
-    </div></div>${foot()}`;
+    </div></div>${foot(true)}`;
   }
 
   // --- Ikke logget ind ---
@@ -485,7 +485,7 @@ async function vFront(){
       <a class="bigbtn login" href="#/login"><div class="ico">${I.lock}</div><div><b>Log ind</b><small>DS: hold, ryttere og løb · Rytter: brug dit link</small></div><span class="go">›</span></a>
     </div>
     ${how}
-  </div>${foot()}`;
+  </div>${foot(true)}`;
 }
 
 function vDemoPick(){
