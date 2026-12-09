@@ -531,7 +531,6 @@ async function vMyTeams(){
     <label class="lbl">Sæson</label><input type="text" id="ts" value="${new Date().getMonth()>=9 ? new Date().getFullYear()+1 : new Date().getFullYear()}">
     <button class="btn red block" style="margin-top:12px" data-act="newteam">+ Opret hold</button>
   </div>
-  <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-act="logout">Log ud</button></div>
   </div>${foot()}`;
 }
 
@@ -824,8 +823,7 @@ async function vAdmin(){
   const u = user();
   if(!(await isAdmin())) return `${plainTop()}${heroSmall('Admin','Ikke <em>admin</em>')}<div class="wrap"><div class="authcard">
     <p>Du er logget ind som <b>${esc(u.email)}</b>, men kontoen er ikke admin.</p>
-    <p class="small"><b>Gør dig selv til admin:</b></p><ol class="steps small"><li>Firebase-konsollen → Firestore → <b>Start collection</b></li><li>Collection ID: <code>admins</code></li><li>Document ID: <code>${esc(u.email.toLowerCase())}</code> – tilføj et felt, fx <code>role = "admin"</code></li><li>Genindlæs denne side</li></ol>
-    <button class="btn ghost block" data-act="logout">Log ud</button></div></div>${foot()}`;
+    <p class="small"><b>Gør dig selv til admin:</b></p><ol class="steps small"><li>Firebase-konsollen → Firestore → <b>Start collection</b></li><li>Collection ID: <code>admins</code></li><li>Document ID: <code>${esc(u.email.toLowerCase())}</code> – tilføj et felt, fx <code>role = "admin"</code></li><li>Genindlæs denne side</li></ol></div></div>${foot()}`;
   const tp = 'teams/'+DEMO_TEAM;
   const [races, riders, briefs, entries, teams] = await Promise.all(['races','riders','briefs','entries'].map(c=>D.list(tp+'/'+c)).concat([D.list('teams')]));
   const real = teams.filter(t=>t.id!==DEMO_TEAM).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -841,7 +839,7 @@ async function vAdmin(){
   <div class="sec"><div class="sech"><h2>Rigtige hold</h2><small>${real.length} hold</small></div>
     ${adminGroups(real) || '<p class="empty">Ingen hold oprettet endnu.</p>'}
     <p class="hint">Sletning fjerner holdet med alle løb, ryttere, oplæg, svar og rytter-logins. DS-kontoen selv slettes i Firebase → Authentication.</p></div>
-  <div class="row" style="gap:8px"><a class="btn ghost grow" href="#/hold">Mine hold</a><button class="btn ghost grow" data-act="logout">Log ud</button></div>
+  <div class="row" style="gap:8px"><a class="btn ghost grow" href="#/hold">Mine hold</a></div>
   </div>${foot()}`;
 }
 
