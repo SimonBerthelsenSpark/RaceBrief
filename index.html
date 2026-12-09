@@ -779,7 +779,7 @@ function vRidersAdmin(){
       return `<div class="card"><div class="ridermgr"><input type="number" data-doc="riders|${r.id}" data-f="bib" value="${esc(r.bib)}" aria-label="Startnummer"><input type="text" data-doc="riders|${r.id}" data-f="name" value="${esc(r.name)}" aria-label="Navn"></div>
         <input type="text" style="margin-top:8px" data-doc="riders|${r.id}" data-f="type" value="${esc(r.type)}" placeholder="Type (valgfri)">
         <div class="row" style="margin-top:10px"><span class="tag ${conn?'green':'yellow'}">${conn?`✓ Logget ind (${conn} enhed${conn>1?'er':''})`:'Ikke logget ind endnu'}</span></div>
-        <div class="mini"><button class="btn sm" data-act="copylink" data-id="${r.id}">🔗 Kopiér personligt link</button><button class="btn ghost sm" data-act="resetaccess" data-id="${r.id}">Nulstil adgang</button><button class="btn ghost sm" style="color:var(--red)" data-act="delrider" data-id="${r.id}">Slet</button></div>
+        <div class="mini"><button class="btn sm" data-act="copylink" data-id="${r.id}">🔗 ${isPhone()?'Del':'Kopiér'} personligt link</button><button class="btn ghost sm" data-act="resetaccess" data-id="${r.id}">Nulstil adgang</button><button class="btn ghost sm" style="color:var(--red)" data-act="delrider" data-id="${r.id}">Slet</button></div>
       </div>` }).join('') || '<p class="empty">Ingen ryttere endnu.</p>'}
   </div></div>${homeFab()}${foot()}`;
 }
@@ -883,9 +883,20 @@ function modal(html){
   });
 }
 const confirmBox = (title,text,ok='Ja') => modal(`<h2>${title}</h2><p class="muted">${text}</p><div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">${ok}</button></div>`);
+const isPhone = () => (navigator.userAgentData?.mobile) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (matchMedia('(pointer:coarse)').matches && innerWidth < 900);
+function legacyCopy(txt){
+  const ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.cssText='position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,txt.length); let ok=false; try{ ok=document.execCommand('copy') }catch{} ta.remove(); return ok;
+}
 async function copyText(txt, okMsg){
-  try{ await navigator.clipboard.writeText(txt); toast(okMsg) }
-  catch{ await modal(`<h2>Kopiér</h2><textarea readonly style="min-height:120px">${esc(txt)}</textarea><button class="btn block" style="margin-top:12px" data-m="no">Luk</button>`) }
+  try{ await navigator.clipboard.writeText(txt); toast(okMsg); return }catch{}
+  if(legacyCopy(txt)){ toast(okMsg); return }
+  await modal(`<h2>Kopiér</h2><p class="small muted">Markér teksten og kopiér den.</p><textarea readonly style="min-height:120px">${esc(txt)}</textarea><button class="btn block" style="margin-top:12px" data-m="no">Luk</button>`);
+}
+// Telefon: åbn delemenuen (SMS, Messenger …). PC: kopiér til udklipsholderen.
+async function shareOrCopy(txt, okMsg){
+  if(isPhone() && navigator.share){ try{ await navigator.share({text:txt}); return }catch(e){ if(e?.name==='AbortError') return } }
+  await copyText(txt, okMsg);
 }
 
 /* ===================== Router ===================== */
@@ -986,8 +997,7 @@ document.addEventListener('click', async e=>{
       toast(`${name} tilføjet`); await render(true); setTimeout(()=>document.getElementById('nname')?.focus(),50); break }
     case 'copylink': { const r=rider(id); if(!S.codes[id]){ const code=rid(10); await D.set(`${tpath()}/codes/${id}`,{code}); S.codes[id]=code }
       const txt = `Hej ${r.name.split(' ')[0]} 🚴 Her er dit personlige RaceBrief-link til ${teamName()}. Åbn det på din telefon – så er du logget ind:\n${joinLink(r)}`;
-      if(navigator.share){ try{ await navigator.share({text:txt}); break }catch{} }
-      await copyText(txt,'Link kopieret – send det privat til rytteren'); break }
+      await shareOrCopy(txt,'🔗 Link kopieret – send det privat til rytteren'); break }
     case 'resetaccess': { const r=rider(id); if(!await confirmBox('Nulstil adgang?',`${esc(r.name)} logges ud på alle enheder og skal have et nyt link.`,'Nulstil')) break;
       const code=rid(10); const ops=[{path:`${tpath()}/codes/${id}`,data:{code}}, ...S.members.filter(m=>m.riderId===id).map(m=>({del:true,path:`${tpath()}/members/${m.id}`}))];
       await D.batch(ops); toast('Adgang nulstillet – send det nye link'); render(true); break }
