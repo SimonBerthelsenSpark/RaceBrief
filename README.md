@@ -76,6 +76,13 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 - Demoen viser eksempel-vind, når løbet er for langt væk.
 - **Licens:** Open-Meteos gratis API er kun til ikke-kommerciel brug. Når RaceBrief tager betaling, skal der købes et Open-Meteo-abonnement (så skal URL'en og en `apikey` tilføjes i `fetchWind`).
 
+## Rytterens tur efter løbet (FIT / GPX / TCX)
+- Rytteren uploader filen fra cykelcomputer/ur under **Efter løbet** (også Garmin Connects zip og .gz). Filen læses i browseren.
+- Turen lægges på holdets GPX-rute (eller rytterens egen distance) og giver: tal ved hver nøglesituation (sidste 1,5 km op til stedet), hårdeste minutter, bedste watt (5 s/1/5/20 min), pulszoner, fordeling over løbet og finale.
+- Kun et resumé gemmes som `ride` på rytterens `entries`-dokument (tal pr. 200 m, ingen GPS-spor). Samme regler som rytterens øvrige svar: kun rytteren og DS kan læse det. Rytteren kan slette det.
+- DS ser holdet samlet under **Evaluering**: hvem var aktiv ved nøglesituationerne, og hvem havde mest tilbage i finalen.
+- Strava-forbindelse er fravalgt, fordi Stravas API-vilkår ikke tillader at vise en brugers data til andre (fx en DS).
+
 ## Sprog (dansk / engelsk)
 - Vælg **DA | EN** i toppen af alle sider. Valget gemmes på enheden. Et link med `?lang=en` åbner appen på engelsk.
 - Appen er skrevet på dansk; på engelsk oversættes teksterne, når de vises. Ordbogen ligger i `<script type="text/plain" id="i18n-en">` i `index.html` (én linje pr. tekst: `dansk => engelsk`, `{}` = vilkårlig tekst, `{#}` = tal).
