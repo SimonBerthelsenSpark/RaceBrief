@@ -87,6 +87,16 @@ a{color:inherit}
 
 /* Race header */
 .rhead{background:var(--asphalt);color:#fff;padding:18px 0 0;position:relative}
+.manualview{position:fixed;inset:0;z-index:80;background:#2a2d35;display:flex;flex-direction:column}
+.mvbar{display:flex;align-items:center;gap:10px;background:var(--asphalt);color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));flex:none}
+.mvbar b{font-family:var(--cond);font-size:20px;letter-spacing:.3px}
+.mvbar .mvdl{color:#fff;border-color:rgba(255,255,255,.3);background:transparent}
+.mvclose{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:28px;line-height:1;cursor:pointer;flex:none}
+.mvpages{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.mvpages .loading{color:#fff}
+.mvpage{flex:none;width:100%;max-width:820px;background:#fff;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.4);overflow:hidden}
+.mvpage canvas{display:block;width:100%;height:auto}
+.mvframe{width:100%;max-width:820px;flex:1;min-height:70vh;border:0;background:#fff}
 .rclose{position:absolute;top:-6px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;font-size:26px;line-height:1;text-decoration:none;font-weight:400}
 .rclose:hover{background:rgba(255,255,255,.22)}
 .rhead h1{font-family:var(--cond);font-weight:800;font-style:italic;text-transform:uppercase;font-size:38px;line-height:.95;margin:6px 0 8px}
@@ -331,6 +341,12 @@ ol.steps li{margin-bottom:6px}
 <script type="text/plain" id="i18n-en">
 ## ui
 Ruller ud til start… => Rolling out to the start…
+📘 Brugermanual => 📘 User manual
+📘 Læs brugermanualen => 📘 Read the user manual
+⤓ Hent PDF => ⤓ Download PDF
+Henter manualen… => Loading the manual…
+Brugermanual => User manual
+Vises manualen ikke? Tryk => Manual not showing? Tap
 Starttid => Start time
 Forventet fart => Expected speed
 (km/t) => (km/h)
@@ -1899,7 +1915,51 @@ function topbar(){
 const plainTop = () => { ctx = null; return topbar() };
 const MANUALS = {da:'RaceBrief-brugermanual.pdf', en:'RaceBrief-user-manual.pdf'};
 const manual = () => MANUALS[LANG] || MANUALS.da;
-const foot = (onFront=(!location.hash||location.hash==='#/')) => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="${manual()}" target="_blank" rel="noopener">📘 Brugermanual (PDF)</a>${onFront?'':' · <a href="#/">Forside</a>'}</div>`;
+
+/* --- manualen vises inde i appen (PDF.js), med × til at lukke og knap til at hente PDF'en --- */
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfjsP = null;
+function loadPdfjs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib); if(pdfjsP) return pdfjsP;
+  pdfjsP = new Promise((res, rej)=>{ const sc = document.createElement('script'); sc.src = PDFJS+'pdf.min.js';
+    sc.onload = ()=>{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS+'pdf.worker.min.js'; res(window.pdfjsLib) };
+    sc.onerror = ()=>{ pdfjsP = null; rej(new Error('pdf.js')) }; document.head.appendChild(sc) });
+  return pdfjsP;
+}
+const manualOpen = () => !!document.getElementById('manualview');
+function closeManual(fromPop){
+  const el = document.getElementById('manualview'); if(!el) return;
+  el._obs?.disconnect(); el._doc?.destroy?.(); el.remove(); document.body.style.overflow = '';
+  if(!fromPop && history.state?.manual) history.back();
+}
+async function openManual(){
+  if(manualOpen()) return;
+  const url = manual();
+  const el = document.createElement('div'); el.id = 'manualview'; el.className = 'manualview';
+  el.innerHTML = `<div class="mvbar"><b class="grow">📘 Brugermanual</b><a class="btn ghost sm mvdl" href="${url}" download target="_blank" rel="noopener">⤓ Hent PDF</a><button class="mvclose" data-act="manualclose" aria-label="Luk" title="Luk">×</button></div>
+    <div class="mvpages"><div class="loading"><div class="wheel"></div>Henter manualen…</div></div>`;
+  document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  history.pushState({...(history.state||{}), manual:1}, '');
+  const box = el.querySelector('.mvpages');
+  try{
+    const lib = await loadPdfjs(); const pdf = await lib.getDocument(url).promise; if(!el.isConnected) return pdf.destroy();
+    el._doc = pdf; box.innerHTML = '';
+    const first = await pdf.getPage(1); const vp1 = first.getViewport({scale:1});
+    const holders = Array.from({length:pdf.numPages}, (_x,i)=>{ const h = document.createElement('div'); h.className = 'mvpage'; h.dataset.n = i+1; h.style.aspectRatio = `${vp1.width} / ${vp1.height}`; box.appendChild(h); return h });
+    const draw = async h => { if(h.dataset.done) return; h.dataset.done = 1;
+      const pg = await pdf.getPage(+h.dataset.n); const w = h.clientWidth || box.clientWidth; const dpr = Math.min(2, window.devicePixelRatio||1);
+      const vp = pg.getViewport({scale: w/pg.getViewport({scale:1}).width*dpr}); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      h.appendChild(c); await pg.render({canvasContext:c.getContext('2d'), viewport:vp}).promise.catch(()=>{}) };
+    el._obs = new IntersectionObserver(es=>es.forEach(x=>{ if(x.isIntersecting) draw(x.target).catch(()=>{}) }), {root:box, rootMargin:'600px 0px'});
+    holders.forEach(h=>el._obs.observe(h));
+  }catch(e){
+    console.warn('manual', e);
+    box.innerHTML = `<iframe class="mvframe" src="${url}" title="Brugermanual"></iframe><p class="small" style="color:#b9bdc8;text-align:center;padding:10px">Vises manualen ikke? Tryk <b>⤓ Hent PDF</b>.</p>`;
+  }
+}
+window.addEventListener('popstate', ()=>{ if(manualOpen() && !history.state?.manual) closeManual(true) });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && manualOpen()) closeManual() });
+const foot = (onFront=(!location.hash||location.hash==='#/')) => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="${manual()}" data-act="manual">📘 Brugermanual</a>${onFront?'':' · <a href="#/">Forside</a>'}</div>`;
 const homeFab = () => ctx?.demo ? `<a class="fab" href="#/demo">↺ Skift rolle</a>` : ctx?.role==='rider' ? '' : `<a class="fab" href="#/">⌂ Forside</a>`;
 const emptyDemo = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Demoen er tom</h3><p class="muted small">Der er ingen demodata lige nu – prøv igen senere.</p><a class="btn red" href="#/">Til forsiden</a></div>`;
 const heroSmall = (kicker, title, sub='') => `<section class="hero" style="padding-bottom:58px"><div class="chev">›››</div><div class="wrap"><div class="kicker">${kicker}</div><h1 style="font-size:44px">${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
@@ -1919,7 +1979,7 @@ async function vFront(){
   const u = user(); const ms = u ? memberships() : [];
   const how = `<div class="sec"><div class="sech"><h2>Sådan virker det</h2></div>
       <div class="card small"><b>1 · Før løbet</b> – DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet.<hr class="d"><b>🔒 Privat</b> – rytterne logger ind via deres personlige link og ser kun deres egne svar og holdets oplæg.
-        <a class="btn ghost block" style="margin-top:14px" href="${manual()}" target="_blank" rel="noopener">📘 Hent brugermanualen (PDF)</a></div></div>`;
+        <a class="btn ghost block" style="margin-top:14px" href="${manual()}" data-act="manual">📘 Læs brugermanualen</a></div></div>`;
   const hero = (kicker, title, sub) => `<section class="hero"><div class="chev">›››</div><div class="wrap">
     <div class="kicker">${kicker}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
   const jersey = t => `<div class="jersey">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div>`;
@@ -2829,6 +2889,8 @@ document.addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.target.id==='
 document.addEventListener('click', async e=>{
   const b = e.target.closest('[data-act]'); if(!b) return;
   const act=b.dataset.act, id=b.dataset.id, v=b.dataset.v;
+  if(act==='manual'){ e.preventDefault(); openManual(); return }
+  if(act==='manualclose'){ closeManual(); return }
   const docRef = () => b.dataset.doc.split('|');
   try{ switch(act){
     case 'front': break; // almindeligt link til forsiden
