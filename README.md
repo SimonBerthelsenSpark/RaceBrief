@@ -68,6 +68,14 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 - Holdets opretter (`ownerUid`) kan ikke fjernes af andre og er den eneste, der kan slette holdet. Gratis-grænsen på 5 ryttere tæller kun på hold, man selv har oprettet.
 - Kræver de opdaterede regler i `firestore.rules` (`dsinvite` og `dsjoin`).
 
+## Vind på ruten
+- Kræver en GPX-rute. Når løbet er højst 14 dage væk, henter appen vinden i 6–12 punkter langs ruten fra [Open-Meteo](https://open-meteo.com/) (`models=dmi_seamless`: DMI HARMONIE de første ~2,5 døgn, derefter ECMWF). Kørte løb over 60 dage gamle hentes fra arkivet.
+- Tidspunktet ved hvert punkt regnes ud fra **Starttid** og **Forventet fart** (standard kl. 12 og 40 km/t) under Stamdata.
+- Vinden vurderes mod kørselsretningen: modvind, medvind eller sidevind fra venstre/højre. Kraftig sidevind (≥ 5 m/s på tværs) kan sættes ind som nøglesituation med ét tryk.
+- Resultatet gemmes som `wind` på `routes/{løb}` (kun når en DS henter det), så holdet ser den samme prognose. Den hentes igen efter 3 timer.
+- Demoen viser eksempel-vind, når løbet er for langt væk.
+- **Licens:** Open-Meteos gratis API er kun til ikke-kommerciel brug. Når RaceBrief tager betaling, skal der købes et Open-Meteo-abonnement (så skal URL'en og en `apikey` tilføjes i `fetchWind`).
+
 ## Sprog (dansk / engelsk)
 - Vælg **DA | EN** i toppen af alle sider. Valget gemmes på enheden. Et link med `?lang=en` åbner appen på engelsk.
 - Appen er skrevet på dansk; på engelsk oversættes teksterne, når de vises. Ordbogen ligger i `<script type="text/plain" id="i18n-en">` i `index.html` (én linje pr. tekst: `dansk => engelsk`, `{}` = vilkårlig tekst, `{#}` = tal).

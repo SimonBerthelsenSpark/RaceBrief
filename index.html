@@ -258,6 +258,17 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 .routemap{height:320px;border-radius:12px;overflow:hidden;margin-top:10px;background:#e9e6df;border:1.5px solid var(--line);z-index:0;position:relative}
 .ksmark{background:var(--asphalt);color:#fff;border:2px solid #fff;border-radius:50%;display:grid!important;place-items:center;font-family:var(--cond);font-weight:800;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .ksmark.sug{background:#ffd200;color:#15171c;font-size:13px}
+.windhead{margin-top:6px;padding-bottom:12px}
+.windstrip{display:flex;height:9px;border-radius:5px;overflow:hidden;gap:2px;margin-top:6px}
+.windstrip i{flex:1}
+.windline{font-size:13px;color:#b9bdc8;margin-top:6px}
+.windline b{color:#fff}
+.windbox{background:#f3f6fb;border:1.5px solid #dbe4f3;border-radius:12px;padding:12px;margin-top:12px}
+.card>.windbox:only-child{margin-top:0}
+.windrun{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #e3e9f3}
+.windrun:first-child{border-top:0}
+.windrun>i{width:12px;height:12px;border-radius:3px;flex:none}
+.windarrow svg{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .maphint{font-size:12px;color:var(--muted);margin-top:6px}
 .kspin{border:0;background:#efece5;border-radius:8px;width:32px;height:32px;font-size:15px}
 .ksview.click{cursor:pointer}
@@ -318,6 +329,10 @@ ol.steps li{margin-bottom:6px}
 <script type="text/plain" id="i18n-en">
 ## ui
 Ruller ud til start… => Rolling out to the start…
+Starttid => Start time
+Forventet fart => Expected speed
+(km/t) => (km/h)
+🌬️ Upload ruten (GPX) under Stamdata, så viser RaceBrief vinden km for km. => 🌬️ Upload the route (GPX) under Race details, and RaceBrief shows the wind km by km.
 Kun holdets opretter kan slette holdet. => Only the team's creator can delete the team.
 👥 DS'er på holdet => 👥 DSs on the team
 Alle DS'er på holdet kan lave oplæg, se rytternes svar og rette holdet. => All DSs on the team can write briefs, see the riders' answers and edit the team.
@@ -1432,7 +1447,7 @@ function logEdit(path, fields){
   const parts = path.split('/'); const col = parts[2], id = parts[3];
   const NAMES = {goal:'mål',focus:'fokus',refl1:'refleksion',refl2:'refleksion',refl3:'refleksion',scoreOwn:'scores',scoreTeam:'scores',scoreCoop:'scores',placement:'placering',checklist:'pakkeliste',
     planInitiative:'plan',planWait:'plan',planFinale:'plan',keySituations:'nøglesituationer',roles:'roller',freeRace:'frit løb',info:'info',name:'navn',date:'dato',endDate:'slutdato',
-    location:'sted',distance:'distance',profile:'profil',bestPlace:'placering',gain:'højdemeter',colors:'farver',kind:'løbstype',notGoingReason:'afbud',teamResult:'holdresultat',followedPlan:'holdt planen',evalNotes:'opsamling',bib:'nummer',type:'type',season:'sæson'};
+    location:'sted',distance:'distance',profile:'profil',bestPlace:'placering',gain:'højdemeter',colors:'farver',kind:'løbstype',notGoingReason:'afbud',startTime:'starttid',avgSpeed:'fart',teamResult:'holdresultat',followedPlan:'holdt planen',evalNotes:'opsamling',bib:'nummer',type:'type',season:'sæson'};
   const f = [...new Set(fields.filter(x=>!['updatedAt','raceId','riderId'].includes(x)).map(x=>NAMES[x]||x))].join(', ');
   if(!col) return logAct('Redigerede hold', {detail:f});
   if(col==='briefs') return logAct('Redigerede oplæg', {target:race(id)?.name||id, detail:f});
@@ -1654,6 +1669,7 @@ async function initMaps(){
     openSugg(raceId).forEach(sg=>{ const i = kmToIdx(rt, sg.km); if(i<0 || !sg.km) return;
       LF.marker(ll[i], {icon:LF.divIcon({className:'ksmark sug', html:'💡', iconSize:[26,26]})}).addTo(map)
         .bindPopup(`<b>Forslag · km ${esc(sg.km)}</b>${sg.type?' · '+esc(sg.type):''}<br>${esc(sg.text)}<br><span style="color:#6a6f7d">👍 ${likesOf(sg).length}</span>`) });
+    windArrows(LF, map, raceId);
     const f = ui.mapFocus?.[raceId];
     if(f!=null && kmToIdx(rt,f)>=0) map.setView(ll[kmToIdx(rt,f)], 14); else map.fitBounds(line.getBounds(), {padding:[18,18]});
     const canAdd = !isPast(race(raceId)) && (ctx.role==='ds' || (ctx.role==='rider' && ctx.riderId));
@@ -1712,6 +1728,156 @@ function elevSvg(r, h=76){
     <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--red);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--red);stop-opacity:0"/></linearGradient></defs>
     <path d="${d} L${W},${H} L0,${H} Z" fill="url(#${id})"/><path d="${d}" fill="none" style="stroke:var(--red)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>${marks}
   </svg>`;
+}
+
+/* --- vind på ruten (Open-Meteo: DMI HARMONIE de første ~2,5 døgn, derefter ECMWF – arkiv for kørte løb) --- */
+const WIND_DAYS = 14;           // prognosen hentes, når løbet er højst så mange dage væk
+const WIND_SPEED = 40;          // km/t, hvis DS ikke har sat en forventet fart
+const WIND_START = '12:00';     // hvis DS ikke har sat en starttid
+const WIND_CROSS = 5;           // m/s sidevind (vinkelret på ruten) før den regnes som kraftig
+const WX = {};                  // raceId -> {key, status:'loading'|'ok'|'err'|'far', data}
+const toRad = d => d*Math.PI/180;
+function bearing(a, b){ const y = Math.sin(toRad(b.lon-a.lon))*Math.cos(toRad(b.lat)), x = Math.cos(toRad(a.lat))*Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.cos(toRad(b.lon-a.lon)); return (Math.atan2(y,x)*180/Math.PI+360)%360 }
+const compass = deg => (_( ['N','NØ','Ø','SØ','S','SV','V','NV'], ['N','NE','E','SE','S','SW','W','NW'] ))[Math.round(((deg%360)+360)%360/45)%8];
+const pad2 = n => String(n).padStart(2,'0');
+const hhmm = d => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+function windStart(r){ const [h,m] = String(r.startTime||WIND_START).split(':').map(Number); const d = toDate(r.date); d.setHours(h||0, m||0, 0, 0); return d }
+const windSpeedOf = r => { const v = Number(String(r.avgSpeed||'').replace(',','.')); return v>5 && v<80 ? v : WIND_SPEED };
+// Punkter langs ruten (ca. hver 10. km) med retning og tidspunkt, hvor feltet forventes at være der
+function windPlan(r, rt){
+  const dist = rt.dist || rt.d.at(-1) || 0; if(dist < 2) return [];
+  const n = Math.min(12, Math.max(6, Math.round(dist/10))), st = windStart(r), v = windSpeedOf(r);
+  return Array.from({length:n}, (_x,i)=>{
+    const a = i*dist/n, b = (i+1)*dist/n, km = (a+b)/2;
+    const ia = kmToIdx(rt,a), ib = kmToIdx(rt,b), ic = kmToIdx(rt,km);
+    const t = new Date(st.getTime() + km/v*3600e3);
+    return {a:+a.toFixed(1), b:+b.toFixed(1), km:+km.toFixed(1), lat:rt.lat[ic], lon:rt.lon[ic], hd:Math.round(bearing({lat:rt.lat[ia],lon:rt.lon[ia]},{lat:rt.lat[ib],lon:rt.lon[ib]})), t};
+  });
+}
+const windKey = (r, rt) => [r.date, r.startTime||WIND_START, windSpeedOf(r), rt.uploadedAt||rt.fileName||rt.dist].join('|');
+// Vindens retning i forhold til kørselsretningen
+function windRel(s){
+  const a = ((s.wd - s.hd + 540) % 360) - 180;            // 0 = vinden kommer forfra
+  const cross = Math.abs(s.ws*Math.sin(toRad(a)));
+  const cls = Math.abs(a) <= 45 ? 'head' : Math.abs(a) >= 135 ? 'tail' : (a > 0 ? 'right' : 'left');
+  return {a, cls, cross};
+}
+const WCOL = {head:'#d64545', tail:'#17a864', left:'#e0b400', right:'#e0b400'};
+const wLabel = c => ({head:_('Modvind','Headwind'), tail:_('Medvind','Tailwind'), left:_('Sidevind fra venstre','Crosswind from the left'), right:_('Sidevind fra højre','Crosswind from the right')})[c];
+const wNum = v => { const t = (Math.round(v*10)/10).toFixed(0); return t };
+async function fetchWind(r, plan){
+  const day = r.date, past = daysTo(r.date) < 0;
+  const q = new URLSearchParams({latitude:plan.map(p=>p.lat.toFixed(4)).join(','), longitude:plan.map(p=>p.lon.toFixed(4)).join(','),
+    hourly:'wind_speed_10m,wind_direction_10m,wind_gusts_10m', wind_speed_unit:'ms', timezone:'Europe/Copenhagen', start_date:day, end_date:day});
+  const old = daysTo(r.date) < -60;
+  const urls = old ? [`https://archive-api.open-meteo.com/v1/archive?${q}`]
+                   : [`https://api.open-meteo.com/v1/forecast?${q}&models=dmi_seamless`, `https://api.open-meteo.com/v1/forecast?${q}`];
+  let json = null, err = null, used = '';
+  for(const u of urls){ try{ const res = await fetch(u); if(!res.ok) throw new Error('HTTP '+res.status); json = await res.json(); used = u; break }catch(e){ err = e } }
+  if(!json) throw err || new Error('wind');
+  const arr = Array.isArray(json) ? json : [json];
+  const samples = plan.map((p,i)=>{ const h = arr[i]?.hourly || arr[0]?.hourly; if(!h) return null;
+    const tt = new Date(p.t.getTime() + 30*60e3);   // nærmeste hele time
+    const want = `${tt.getFullYear()}-${pad2(tt.getMonth()+1)}-${pad2(tt.getDate())}T${pad2(tt.getHours())}:00`;
+    let k = h.time.indexOf(want); if(k<0) k = h.time.length-1;
+    const ws = h.wind_speed_10m?.[k], wd = h.wind_direction_10m?.[k], wg = h.wind_gusts_10m?.[k];
+    if(ws==null || wd==null) return null;
+    return {a:p.a, b:p.b, km:p.km, lat:p.lat, lon:p.lon, hd:p.hd, t:hhmm(p.t), ws:+ws.toFixed(1), wd:Math.round(wd), wg:wg==null?null:+wg.toFixed(1)};
+  }).filter(Boolean);
+  if(!samples.length) throw new Error('Ingen vinddata');
+  const ahead = daysTo(r.date);
+  return {samples, fetchedAt:Date.now(), kind: past ? 'actual' : 'forecast', model: old ? 'archive' : (used.includes('dmi') && ahead <= 2 ? 'dmi' : used.includes('dmi') ? 'dmi_ecmwf' : 'best')};
+}
+// Eksempel-vind til demoen, når løbet er for langt væk til en rigtig prognose
+function demoWind(r, plan){
+  const R = rng(hashStr(r.id+'w'));
+  return {samples: plan.map(p=>({a:p.a, b:p.b, km:p.km, lat:p.lat, lon:p.lon, hd:p.hd, t:hhmm(p.t), ws:+(6+R()*3).toFixed(1), wd:Math.round(255+R()*25), wg:+(11+R()*4).toFixed(1)})), fetchedAt:Date.now(), kind:'example', model:'example'};
+}
+function windFresh(w, r, key){
+  if(!w || w.key!==key) return false;
+  if(w.kind==='example') return false;
+  if(daysTo(r.date) < 0) return w.kind==='actual';
+  return Date.now() - (w.fetchedAt||0) < 3*3600e3;
+}
+async function loadWind(raceId, force){
+  const r = race(raceId), rt = S.routes[raceId]; if(!r || !rt) return;
+  const key = windKey(r, rt); const cur = WX[raceId];
+  if(!force && cur && cur.key===key && cur.status!=='err') return paintWind(raceId);
+  const ahead = daysTo(r.date);
+  if(!force && windFresh(rt.wind, r, key)){ WX[raceId] = {key, status:'ok', data:rt.wind}; return paintWind(raceId) }
+  const plan = windPlan(r, rt); if(!plan.length) return;
+  if(ahead > WIND_DAYS){
+    WX[raceId] = ctx?.demo ? {key, status:'ok', data:demoWind(r, plan)} : {key, status:'far'};
+    return paintWind(raceId);
+  }
+  WX[raceId] = {key, status:'loading', data:rt.wind && rt.wind.key===key ? rt.wind : null}; paintWind(raceId);
+  try{
+    const data = await fetchWind(r, plan); data.key = key;
+    WX[raceId] = {key, status:'ok', data}; rt.wind = data;
+    if(ctx?.role==='ds') D.set(`${tpath()}/routes/${raceId}`, {wind:data}).catch(e=>console.warn('wind save', e));
+  }catch(e){ console.warn('wind', e); WX[raceId] = {key, status:'err', data:WX[raceId]?.data||null} }
+  paintWind(raceId);
+  if(document.querySelector(`.routemap[data-race="${raceId}"]`)) initMaps();
+}
+function initWind(){ const ids = new Set([...document.querySelectorAll('[data-wind]')].map(e=>e.dataset.wind)); ids.forEach(id=>loadWind(id)) }
+// Sammenhængende strækninger med samme slags vind
+function windRuns(samples){
+  const out = [];
+  samples.forEach(s=>{ const w = windRel(s); const side = w.cls==='left'||w.cls==='right';
+    const last = out.at(-1);
+    if(last && last.cls===w.cls){ last.b = s.b; last.n++; last.maxCross = Math.max(last.maxCross, w.cross); last.maxGust = Math.max(last.maxGust, s.wg||0) }
+    else out.push({cls:w.cls, a:s.a, b:s.b, n:1, side, maxCross:w.cross, maxGust:s.wg||0});
+  });
+  return out;
+}
+function windSummary(data){
+  const s = data.samples; const ws = avg(s.map(x=>x.ws)), wg = Math.max(...s.map(x=>x.wg||0));
+  const dirs = s.map(x=>toRad(x.wd)); const md = (Math.atan2(avg(dirs.map(Math.sin)), avg(dirs.map(Math.cos)))*180/Math.PI+360)%360;
+  return {ws, wg, md, from:s[0].t, to:s.at(-1).t};
+}
+function windStrip(data){
+  return `<div class="windstrip">${data.samples.map(s=>{ const w = windRel(s); return `<i style="background:${WCOL[w.cls]}" title="km ${fmtKm(s.a)}–${fmtKm(s.b)} · ${wLabel(w.cls)} · ${wNum(s.ws)} m/s"></i>` }).join('')}</div>`;
+}
+const windSource = d => d.kind==='example' ? _('Eksempel – den rigtige prognose kommer '+WIND_DAYS+' dage før løbet','Example – the real forecast arrives '+WIND_DAYS+' days before the race')
+  : d.kind==='actual' ? _('Vinden på løbsdagen','Wind on race day')
+  : d.model==='dmi' ? _('Prognose fra DMI (HARMONIE)','Forecast from DMI (HARMONIE)') : _('Prognose (DMI/ECMWF)','Forecast (DMI/ECMWF)');
+function paintWind(raceId){
+  const st = WX[raceId] || {}; const r = race(raceId); if(!r) return;
+  document.querySelectorAll(`[data-wind="${raceId}"]`).forEach(el=>{
+    const view = el.dataset.wv, d = st.data;
+    if(view==='head'){
+      if(!d){ el.innerHTML = st.status==='far' ? `<div class="windline">🌬️ ${_('Vindprognosen kommer '+WIND_DAYS+' dage før løbet','The wind forecast arrives '+WIND_DAYS+' days before the race')}</div>` : st.status==='loading' ? `<div class="windline">🌬️ ${_('Henter vind…','Fetching wind…')}</div>` : ''; return }
+      const m = windSummary(d);
+      el.innerHTML = `${windStrip(d)}<div class="windline">🌬️ <b>${compass(m.md)} ${wNum(m.ws)} m/s</b> · ${_('stød','gusts')} ${wNum(m.wg)} · ${_('kl.','')} ${m.from}–${m.to}${d.kind==='example'?' · '+_('eksempel','example'):''}</div>`;
+      return;
+    }
+    // kortet i oplægget
+    const isDS = el.dataset.ds==='1';
+    const time = `${_('Start kl.','Start')} ${esc(r.startTime||WIND_START)}${r.startTime?'':_(' (ikke sat)',' (not set)')} · ${windSpeedOf(r)} ${_('km/t','km/h')}`;
+    const head = `<div class="row"><div class="kicker grow" style="color:var(--red)">🌬️ ${_('Vind på ruten','Wind on the route')}</div>${d||st.status==='err'?`<button class="btn ghost sm" data-act="windrefresh" data-id="${raceId}">↻ ${_('Opdatér','Refresh')}</button>`:''}</div>`;
+    const foot = `<p class="hint" style="margin-top:8px">${time}${isDS?' – '+_('ret starttid og fart under Stamdata','change start time and speed under Race details'):''}. ${_('Vejrdata','Weather data')}: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>`;
+    if(!d){
+      const msg = st.status==='far' ? _(`Prognosen hentes automatisk, når løbet er højst ${WIND_DAYS} dage væk. Så kan I se modvind, medvind og sidevind km for km.`,`The forecast is fetched automatically once the race is at most ${WIND_DAYS} days away. You'll then see headwind, tailwind and crosswind km by km.`)
+        : st.status==='err' ? _('Vinden kunne ikke hentes lige nu – tjek internetforbindelsen og prøv igen.','The wind could not be fetched right now – check your internet connection and try again.')
+        : _('Henter vind…','Fetching wind…');
+      el.innerHTML = `${head}<p class="small muted" style="margin:6px 0 0">${msg}</p>${foot}`; return;
+    }
+    const m = windSummary(d), runs = windRuns(d.samples);
+    const ks = brief(raceId).keySituations || [];
+    const hasKs = run => ks.some(k=>k.type==='Sidevind' && Number(String(k.km).replace(',','.'))>=run.a-1 && Number(String(k.km).replace(',','.'))<=run.b+1);
+    const rows = runs.map((u,i)=>`<div class="windrun"><i style="background:${WCOL[u.cls]}"></i><div class="grow"><b>km ${fmtKm(u.a)}–${fmtKm(u.b)}</b> · ${wLabel(u.cls)}${u.side?` · ${wNum(u.maxCross)} m/s ${_('på tværs','across')}`:''}${u.side && u.maxCross>=WIND_CROSS?' <span class="tag yellow">'+_('Kraftig','Strong')+'</span>':''}</div>
+      ${isDS && u.side && u.maxCross>=WIND_CROSS && !isPast(r) && ks.length<6 && !hasKs(u) ? `<button class="btn ghost sm" data-act="windks" data-id="${raceId}" data-i="${i}">+ ${_('Nøglesituation','Key moment')}</button>` : ''}</div>`).join('');
+    el.innerHTML = `${head}<div class="small" style="margin-top:4px"><b>${compass(m.md)} ${wNum(m.ws)} m/s</b>, ${_('stød op til','gusts up to')} ${wNum(m.wg)} m/s · ${_('kl.','')} ${m.from}–${m.to}</div>
+      <div class="small muted">${windSource(d)}${d.kind!=='example'?` · ${_('hentet','fetched')} ${tr(ago(d.fetchedAt))}`:''}${st.status==='loading'?' · '+_('opdaterer…','updating…'):''}${st.status==='err'?' · '+_('kunne ikke opdateres','could not be updated'):''}</div>
+      ${windStrip(d)}<div style="margin-top:6px">${rows}</div>
+      ${isDS && runs.some(u=>u.side && u.maxCross>=WIND_CROSS) ? `<p class="hint" style="margin-top:6px">${_('Kraftig sidevind kan give vifter. Kortet viser ikke, om vejen ligger åbent eller i læ – det skal I selv vurdere.','Strong crosswind can cause echelons. The map does not show whether the road is exposed or sheltered – you need to judge that yourselves.')}</p>` : ''}${foot}`;
+  });
+}
+function windArrows(LF, map, raceId){
+  const d = WX[raceId]?.data; if(!d) return;
+  d.samples.forEach(s=>{ const w = windRel(s), to = (s.wd+180)%360;
+    LF.marker([s.lat, s.lon], {icon:LF.divIcon({className:'windarrow', html:`<svg viewBox="0 0 24 24" style="transform:rotate(${to}deg)"><path d="M12 2 L19 14 H14 V22 H10 V14 H5 Z" fill="${WCOL[w.cls]}" stroke="#fff" stroke-width="1.5"/></svg>`, iconSize:[24,24]}), interactive:true, zIndexOffset:-100})
+      .addTo(map).bindTooltip(`km ${fmtKm(s.a)}–${fmtKm(s.b)} · ${wLabel(w.cls)} · ${compass(s.wd)} ${wNum(s.ws)} m/s`) });
 }
 
 /* ===================== Layout ===================== */
@@ -1940,6 +2106,7 @@ function raceHead(r, backHref, backLabel){
     <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
     ${r.dateNote?`<div class="small" style="color:#ffd200;margin-top:6px">${esc(r.dateNote)}</div>`:''}
     ${elevSvg(r)}
+    ${S.routes[r.id] ? `<div class="windhead" data-wind="${r.id}" data-wv="head"></div>` : ''}
   </div></section>`;
 }
 
@@ -1955,6 +2122,7 @@ function briefView(r, me){
     ${myTask?`<div class="mytask"><small>Din opgave</small>🎯 ${esc(myTask.task)}${myTask.note?` – ${esc(myTask.note)}`:''}</div>`:''}
     ${b.freeRace ? '<p>🎲 <b>Ingen bundne opgaver</b> – alle kører frit / på chancen.</p>' :
       roles.length ? roles.filter(x=>x.riderId!==me).map(x=>{ const rr=rider(x.riderId); const off = rr && att(r.id,rr.id)==='no'; return `<div class="row small" style="padding:6px 0;${off?'opacity:.45':''}"><div class="bib" style="width:40px;height:32px;font-size:18px">${rr?esc(rr.bib):'–'}</div><div><b>${rr?esc(rr.name):'Alle'}</b> · ${esc(x.task)}${x.note?` <span class="muted">– ${esc(x.note)}</span>`:''}${off?' <i>(kører ikke)</i>':''}</div></div>` }).join('') : '<p class="empty">Ingen opgaver fordelt endnu.</p>'}
+    ${S.routes[r.id] ? `<div class="windbox" data-wind="${r.id}" data-wv="card" data-ds="0"></div>` : ''}
     <label class="lbl">Nøglesituationer på ruten</label>
     ${(b.keySituations||[]).filter(k=>k.text||k.km).map(k=>`<div class="ksview ${S.routes[r.id]&&k.km?'click':''}" ${S.routes[r.id]&&k.km?`data-act="ksfocus" data-id="${r.id}" data-v="${esc(k.km)}" title="Vis på kortet"`:''}><div class="km">${k.km?`km ${esc(k.km)}`:'—'}</div><div>${k.type?`<b>${esc(k.type)}</b> · `:''}${esc(k.text)}${k.from&&rider(k.from)?` <span class="small muted">(forslag fra ${esc(rider(k.from).name.split(' ')[0])})</span>`:''}</div></div>`).join('') || '<p class="empty">Ikke udfyldt endnu.</p>'}
     ${me ? mapBlock(r, isPast(r) ? '' : 'foreslå en nøglesituation') : ''}
@@ -2082,6 +2250,8 @@ function dsBriefEdit(r){
     <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Dato</label><input type="date" data-doc="${R}" data-f="date" value="${esc(r.date)}"></div><div class="grow"><label class="lbl">Slutdato <small>(etape)</small></label><input type="date" data-doc="${R}" data-f="endDate" value="${esc(r.endDate)}"></div></div>
     <div class="row" style="gap:8px"><div style="width:110px"><label class="lbl">Distance <small>(km)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="distance" value="${esc(r.distance)}" placeholder="fx 112"></div>
     <div class="grow"><label class="lbl">Sted</label><input type="text" data-doc="${R}" data-f="location" value="${esc(r.location)}"></div></div>
+    <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Starttid</label><input type="time" data-doc="${R}" data-f="startTime" value="${esc(r.startTime)}"></div>
+    <div class="grow"><label class="lbl">Forventet fart <small>(km/t)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="avgSpeed" value="${esc(r.avgSpeed)}" placeholder="${WIND_SPEED}"></div></div>
     <label class="lbl">Rute <small>(GPX-fil)</small></label>
     ${S.routes[r.id] ? (()=>{ const rt=S.routes[r.id]; return `<div class="routebox">${routeThumb(rt)}<div class="grow" style="min-width:0"><b>${esc(rt.name||rt.fileName||'Rute')}</b><div class="small muted">${fmtKm(rt.dist)} km · ↗ ${rt.gain||0} hm${rt.ele?.length?'':' · uden højdedata'}</div>
         <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm gpxbtn">↻ Ny GPX<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" data-gpx="${r.id}"></label><button class="btn ghost sm" style="color:var(--danger)" data-act="delroute" data-id="${r.id}">Fjern</button></div></div></div>` })()
@@ -2107,6 +2277,7 @@ function dsBriefEdit(r){
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Nøglesituationer på ruten</div>
     <p class="hint" style="margin-top:6px">Vind, smalle veje, bakker, finale – hvor bliver løbet afgjort? Med km-angivelse vises de på profilen${S.routes[r.id]?' og kortet':''}.</p>
+    ${S.routes[r.id] ? `<div class="windbox" data-wind="${r.id}" data-wv="card" data-ds="1"></div>` : `<p class="hint">🌬️ Upload ruten (GPX) under Stamdata, så viser RaceBrief vinden km for km.</p>`}
     ${ks.map((k,i)=>`<div class="ks" ${S.routes[r.id]?'style="grid-template-columns:30px 62px 1fr 32px 28px"':''}><div class="n">${i+1}</div><input type="text" inputmode="decimal" data-ks="${i}" data-k="km" data-doc="${Db}" value="${esc(k.km)}" placeholder="km"><input type="text" data-ks="${i}" data-k="text" data-doc="${Db}" value="${esc(k.text)}" placeholder="${esc(k.type||'Beskrivelse')}…">${S.routes[r.id]?`<button class="kspin" data-act="ksfocus" data-id="${r.id}" data-v="${esc(k.km)}" title="Vis på kortet" aria-label="Vis på kortet" ${k.km?'':'disabled style="opacity:.3"'}>📍</button>`:''}<button class="x" data-act="delks" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>`).join('')}
     ${mapBlock(r, 'tilføje en nøglesituation')}
     ${ks.length<6?`<div class="chips" style="margin-top:6px">${KS_TYPES.map(([e,t])=>`<button class="chip add" data-act="addks" data-id="${r.id}" data-v="${t}">${e} ${t}</button>`).join('')}</div>`:'<p class="hint">Max 6 – vælg de vigtigste.</p>'}
@@ -2149,7 +2320,7 @@ function dsEval(r){
   const learn = S.riders.map(x=>({x,t:entry(r.id,x.id).refl3})).filter(y=>y.t);
   const plc = S.riders.map(x=>({x,p:entry(r.id,x.id).placement})).filter(y=>y.p).sort((m,n)=>(parseInt(m.p)||999)-(parseInt(n.p)||999));
   const bar = (l,v) => `<div class="hbar"><span>${l}</span><div class="t"><i style="width:${(v||0)*10}%"></i></div><b>${v?v.toFixed(1):'–'}</b></div>`;
-  return `<div class="card"><div class="kicker" style="color:var(--red)">Holdets evaluering · kort opsamling</div>
+  return `${S.routes[r.id] ? `<div class="card"><div class="windbox" data-wind="${r.id}" data-wv="card" data-ds="0"></div></div>` : ''}<div class="card"><div class="kicker" style="color:var(--red)">Holdets evaluering · kort opsamling</div>
     <div class="row" style="gap:8px"><div style="width:140px"><label class="lbl">Bedste placering</label><input type="number" inputmode="numeric" min="1" data-num data-doc="${Db}" data-f="bestPlace" value="${esc(b.bestPlace ?? (placeOf(b)||''))}" placeholder="fx 3"></div>
     <div class="grow"><label class="lbl">Resultat i tekst <small>(valgfri)</small></label><input type="text" data-doc="${Db}" data-f="teamResult" value="${esc(b.teamResult)}" placeholder="fx 3. plads i spurten"></div></div>
     <label class="lbl">Holdt vi os til planen?</label><div class="seg">${['Ja','Delvist','Nej'].map(v=>`<button class="${b.followedPlan===v?'on':''} ${v.toLowerCase()}" data-act="followed" data-id="${r.id}" data-v="${v}">${v}</button>`).join('')}</div>
@@ -2615,7 +2786,7 @@ async function render(reload=true){
   const y = reload ? 0 : window.scrollY;
   liveMaps.splice(0).forEach(m=>{ try{ m.remove() }catch{} });
   document.getElementById('app').innerHTML = html; window.scrollTo(0,y);
-  initMaps();
+  initMaps(); initWind();
 }
 window.addEventListener('hashchange', ()=>render(true));
 
@@ -2642,6 +2813,7 @@ document.addEventListener('input', e=>{
   if(el.id==='logq'){ AD.filter = el.value; clearTimeout(AD.t); AD.t = setTimeout(async()=>{ await render(false); const q=document.getElementById('logq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
   if(!el.dataset.doc) return;
   const [col,id]=el.dataset.doc.split('|');
+  if(col==='races' && ['startTime','avgSpeed','date'].includes(el.dataset.f)){ clearTimeout(ui.wt); ui.wt = setTimeout(()=>{ if(WX[id]) WX[id].key = null; loadWind(id) }, 900) }
   if(el.dataset.ks!==undefined){ const o=docObj(col,id); const a=[...(o.keySituations||[])]; a[+el.dataset.ks]={...a[+el.dataset.ks],[el.dataset.k]:el.value}; o.keySituations=a; queueSave(col,id,{keySituations:a}); return }
   if(el.dataset.role!==undefined){ const o=docObj(col,id); const a=[...(o.roles||[])]; a[+el.dataset.role]={...a[+el.dataset.role],[el.dataset.k]:el.value}; o.roles=a; queueSave(col,id,{roles:a}); return }
   if(el.dataset.f && el.tagName!=='BUTTON'){ const v = el.dataset.num!==undefined ? (el.value===''?'':Number(el.value)) : el.type==='number' && el.dataset.f==='bib' ? Number(el.value) : el.value; setField(col,id,el.dataset.f,v) }
@@ -2672,6 +2844,11 @@ document.addEventListener('click', async e=>{
       try{ await fb.sendPasswordResetEmail(auth,em); lmsg('Vi har sendt et link til at nulstille koden – tjek også spam.','ok') }catch(err){ lmsg(esc(fbMsg(err))) } break }
     case 'pastelink': { const t=val('jl'); const m=t.match(/#\/join\/[^\s]+/); if(!m){ lmsg('Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”.'); break } location.hash=m[0]; break }
     case 'lang': setLang(v); await render(false); break;
+    case 'windrefresh': loadWind(id, true); break;
+    case 'windks': { const d = WX[id]?.data; const u = d && windRuns(d.samples)[+b.dataset.i]; if(!u) break;
+      const o = docObj('briefs', id); const a = [...(o.keySituations||[])]; if(a.length>=6){ toast('Max 6 nøglesituationer – fjern en først'); break }
+      a.push({km:fmtKm(u.a), type:'Sidevind', text:`${u.cls==='left'?_('Fra venstre','From the left'):_('Fra højre','From the right')}, ${wNum(u.maxCross)} m/s ${_('på tværs','across')} (km ${fmtKm(u.a)}–${fmtKm(u.b)}) – ${_('vær forrest før','be at the front before')}`});
+      await saveNow('briefs', id, {keySituations:a}); toast('✓ Tilføjet til planen'); render(false); break }
     case 'dsinvite': { const code = rid(24); const inv = {code, by:user().email, ts:Date.now()};
       await fb.setDoc(fb.doc(db,`${tpath()}/dsinvite/current`), inv); ui.dsInvite = inv;
       logAct('Inviterede DS', {target:S.team.name});
