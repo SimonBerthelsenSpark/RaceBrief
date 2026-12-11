@@ -62,6 +62,12 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 ## Brugermanual
 `RaceBrief-brugermanual.pdf` (dansk) og `RaceBrief-user-manual.pdf` (engelsk) ligger i roden. Appen linker til den manual, der passer til det valgte sprog (forsiden og bunden af alle sider).
 
+## Flere DS'er på samme hold
+- ⚙️ Holdindstillinger → **👥 DS'er på holdet** → **+ Inviter en DS** laver et engangslink (`#/dsjoin/{hold}/{kode}`), som sendes privat.
+- Den nye DS logger ind/opretter konto via linket og føjes til `dsUids` (e-mail i `dsEmails`). Linket slettes, når det er brugt.
+- Holdets opretter (`ownerUid`) kan ikke fjernes af andre og er den eneste, der kan slette holdet. Gratis-grænsen på 5 ryttere tæller kun på hold, man selv har oprettet.
+- Kræver de opdaterede regler i `firestore.rules` (`dsinvite` og `dsjoin`).
+
 ## Sprog (dansk / engelsk)
 - Vælg **DA | EN** i toppen af alle sider. Valget gemmes på enheden. Et link med `?lang=en` åbner appen på engelsk.
 - Appen er skrevet på dansk; på engelsk oversættes teksterne, når de vises. Ordbogen ligger i `<script type="text/plain" id="i18n-en">` i `index.html` (én linje pr. tekst: `dansk => engelsk`, `{}` = vilkårlig tekst, `{#}` = tal).

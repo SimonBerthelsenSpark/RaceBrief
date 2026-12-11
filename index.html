@@ -318,6 +318,37 @@ ol.steps li{margin-bottom:6px}
 <script type="text/plain" id="i18n-en">
 ## ui
 Ruller ud til start… => Rolling out to the start…
+Kun holdets opretter kan slette holdet. => Only the team's creator can delete the team.
+👥 DS'er på holdet => 👥 DSs on the team
+Alle DS'er på holdet kan lave oplæg, se rytternes svar og rette holdet. => All DSs on the team can write briefs, see the riders' answers and edit the team.
+Dig => You
+Opretter => Creator
+Forlad holdet => Leave the team
++ Inviter en DS => + Invite a DS
+Du får et link, som du sender privat til den nye DS. Linket virker én gang, og et nyt link gør det gamle ugyldigt. => You get a link that you send privately to the new DS. The link works once, and a new link makes the old one invalid.
+⏳ Et invitationslink er lavet {} og ikke brugt endnu. => ⏳ An invitation link was created {} and hasn't been used yet.
+Annullér linket => Cancel the link
+Linket er annulleret => The link has been cancelled
+Fjern DS? => Remove DS?
+{} mister adgangen til holdet. => {} loses access to the team.
+DS fjernet => DS removed
+Forlad holdet? => Leave the team?
+Du mister adgangen til holdet. En anden DS kan invitere dig igen. => You lose access to the team. Another DS can invite you again.
+Forlad => Leave
+Du har forladt holdet => You have left the team
+DS-invitation => DS invitation
+Bliv => Become a
+Du er inviteret som DS på et hold i RaceBrief. => You have been invited as a DS on a team in RaceBrief.
+Log ind med din DS-konto – eller opret en ny – så bliver du føjet til holdet. => Log in with your DS account – or create a new one – and you will be added to the team.
+Log ind eller opret konto => Log in or create an account
+Invitationen er allerede brugt eller annulleret. Bed DS'en på holdet om et nyt link. => The invitation has already been used or cancelled. Ask the team's DS for a new link.
+Du er nu DS på {} 🚴 => You are now a DS on {} 🚴
+oprettet {} => created {}
+{#} DS => {} DSs
+Inviterede DS => Invited DS
+Blev DS via invitation => Became DS via invitation
+Fjernede DS => Removed DS
+Forlod holdet => Left the team
 ({}) slettes med alle løb, ryttere, oplæg, svar og logins. Kan ikke fortrydes. => ({}) will be deleted with all races, riders, briefs, answers and logins. Cannot be undone.
 {#}/{#} fokus => {}/{} focus
 oplæg => briefs
@@ -1192,7 +1223,7 @@ const firebaseConfig = {
 };
 const DEMO_TEAM = 'demo';
 const DEMO_NAME = 'Team Kvickly Odder U19';
-const TEAM_COLS = ['races','riders','briefs','entries','codes','members','attendance','suggestions','routes'];
+const TEAM_COLS = ['races','riders','briefs','entries','codes','members','attendance','suggestions','routes','dsinvite','dsjoin'];
 const DEMO_COLS = ['races','riders','briefs','entries','attendance','suggestions','routes'];
 
 /* ===================== Firebase ===================== */
@@ -1425,10 +1456,13 @@ let PLAN = null; // {approved, admin, used, request}
 async function loadPlan(){
   const u = user(); if(!u || u.isAnonymous) return PLAN = null;
   const me = await D.getServer(`users/${u.uid}`).catch(()=>null) || {};
-  const teams = await D.list('teams', ['dsUids','array-contains',u.uid]).catch(()=>[]);
+  const teams = (await D.list('teams', ['dsUids','array-contains',u.uid]).catch(()=>[])).filter(t=>ownsTeam(t));
   const counts = await Promise.all(teams.map(t=>D.list(`teams/${t.id}/riders`).then(a=>a.length).catch(()=>0)));
   return PLAN = { approved: me.approved===true || me.role==='admin', admin: me.role==='admin', used: counts.reduce((a,b)=>a+b,0), request: me.priceRequest||null };
 }
+// Holdets opretter "ejer" holdet: gratis-grænsen tæller kun på egne hold, ikke hold man er inviteret til
+const ownsTeam = (t, u=user()) => !!t && !!u && (t.ownerUid ? t.ownerUid===u.uid : (t.ownerEmail||'').toLowerCase()===(u.email||'').toLowerCase());
+const dsEmailOf = uid => S.team?.dsEmails?.[uid] || (uid===user()?.uid ? user().email : (S.team?.ownerUid===uid ? S.team.ownerEmail : null));
 const planLeft = () => PLAN && !PLAN.approved ? Math.max(0, FREE_RIDERS - PLAN.used) : Infinity;
 async function priceRequestModal(){
   const u = user(); const done = PLAN?.request;
@@ -1817,6 +1851,27 @@ async function vJoin(tid, riderId, code){
   }catch(e){
     console.error(e);
     return `${plainTop()}${heroSmall('Rytter-login','Linket <em>virker ikke</em>')}<div class="wrap"><div class="authcard"><p>Vi kunne ikke logge dig ind med dette link. Det kan være nulstillet af din DS – bed om et nyt.</p><p class="small muted">${esc(fbMsg(e))}</p><a class="btn block" href="#/">Til forsiden</a></div></div>`;
+  }
+}
+
+async function vDsJoin(tid, code){
+  if(!isDSUser()) return `${plainTop()}${heroSmall('DS-invitation','Bliv <em>DS</em>')}<div class="wrap"><div class="authcard">
+    <p>Du er inviteret som DS på et hold i RaceBrief.</p><p class="small muted">Log ind med din DS-konto – eller opret en ny – så bliver du føjet til holdet.</p>
+    <a class="btn red block" style="margin-top:12px" href="#/login?next=${encodeURIComponent(location.hash)}">Log ind eller opret konto</a></div></div>${foot()}`;
+  const u = user();
+  try{
+    const before = await D.get(`teams/${tid}`).catch(()=>null);
+    if(before && (before.dsUids||[]).includes(u.uid)){ location.replace('#/t/'+tid); return '' }
+    await fb.setDoc(fb.doc(db,`teams/${tid}/dsjoin/${u.uid}`), {code, email:u.email, ts:Date.now()});
+    await fb.setDoc(fb.doc(db,`teams/${tid}`), {dsUids: fb.arrayUnion(u.uid), dsEmails:{[u.uid]: u.email}}, {merge:true});
+    await D.del(`teams/${tid}/dsinvite/current`).catch(()=>{});
+    const t = await D.get(`teams/${tid}`).catch(()=>null);
+    logAct('Blev DS via invitation', {teamId:tid, teamName:t?.name||null});
+    toast(`Du er nu DS på ${t?.name||'holdet'} 🚴`); location.replace('#/t/'+tid);
+    return '<div class="loading"><div class="wheel"></div>Ruller…</div>';
+  }catch(e){
+    console.error(e);
+    return `${plainTop()}${heroSmall('DS-invitation','Linket <em>virker ikke</em>')}<div class="wrap"><div class="authcard"><p>Invitationen er allerede brugt eller annulleret. Bed DS'en på holdet om et nyt link.</p><p class="small muted">${esc(fbMsg(e))}</p><a class="btn block" href="#/">Til forsiden</a></div></div>${foot()}`;
   }
 }
 
@@ -2215,12 +2270,12 @@ function vRidersAdmin(){
     <a class="back" style="color:var(--muted)" href="${L.dHome()}">‹ ${esc(teamName())}</a>
     <div class="row" style="margin:10px 0 4px;align-items:baseline"><h2 class="grow" style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:32px;line-height:1">Ryttere</h2>${n?`<span class="small muted">${online}/${n} logget ind</span>`:''}</div>
     <p class="small muted" style="margin:0 0 14px">Kopiér hver rytters personlige link og send det privat. Linket logger rytteren ind på telefonen.</p>
-    ${PLAN && !PLAN.approved && planLeft()===0 ? `<div class="callout yellow"><div class="kicker">Gratis-versionen</div><h3>${FREE_RIDERS} af ${FREE_RIDERS} ryttere brugt</h3>
+    ${PLAN && !PLAN.approved && ownsTeam(S.team) && planLeft()===0 ? `<div class="callout yellow"><div class="kicker">Gratis-versionen</div><h3>${FREE_RIDERS} af ${FREE_RIDERS} ryttere brugt</h3>
       <div class="small" style="margin:4px 0 12px">${PLAN.request ? `✓ Du har anmodet om pris ${ago(PLAN.request.ts)} – vi vender tilbage. Når din konto er godkendt, kan du tilføje flere ryttere.` : 'Vil du have hele holdet med? Send en anmodning, så vender vi tilbage med en pris.'}</div>
       <button class="btn" data-act="pricereq">${PLAN.request ? 'Se / send anmodning igen' : 'Anmod om pris'}</button></div>`
     : `<div class="card" style="padding:12px">
       <div class="addrow"><input type="number" id="nbib" placeholder="Nr."><input type="text" id="nname" placeholder="Navn på ny rytter" enterkeyhint="done"><button class="btn red" data-act="addrider" aria-label="Tilføj rytter">+ Tilføj</button></div>
-      ${PLAN && !PLAN.approved ? `<div class="small muted" style="margin-top:8px">Gratis-version: <b>${PLAN.used} af ${FREE_RIDERS}</b> ryttere brugt (på tværs af dine hold). <button class="linkbtn" style="font-size:13px" data-act="pricereq">Anmod om pris</button></div>`:''}
+      ${PLAN && !PLAN.approved && ownsTeam(S.team) ? `<div class="small muted" style="margin-top:8px">Gratis-version: <b>${PLAN.used} af ${FREE_RIDERS}</b> ryttere brugt (på tværs af dine hold). <button class="linkbtn" style="font-size:13px" data-act="pricereq">Anmod om pris</button></div>`:''}
     </div>`}
     ${n ? `<div class="card rlist">${S.riders.map(r=>{ const conn = S.members.filter(m=>m.riderId===r.id).length;
       return `<div class="rrow">
@@ -2242,7 +2297,14 @@ function vTeamSettings(){
       <div class="row" style="gap:18px;margin-top:14px;flex-wrap:wrap"><label class="colorpick">Hovedfarve <input type="color" id="cp" value="${esc(c.primary)}"></label><label class="colorpick">Accent <input type="color" id="ca" value="${esc(c.accent)}"></label></div>
       <div class="preview"><div class="pt">RACE <b>BRIEF</b></div><div class="pb"><span class="count">Om 12 dage</span><button class="btn red sm" type="button">+ Nyt løb</button><span class="mytask" style="margin:0;padding:6px 10px;font-size:13px">🎯 Din opgave</span></div></div>
       <p class="hint" style="margin-top:8px">Tekstfarven på knapper vælges automatisk, så den kan læses.${lum(c.primary)>.5?' <b>Hovedfarven er meget lys – den gøres automatisk mørkere, så knapperne kan ses.</b>':''}</p></div>` })()}
-    <div class="card"><h3>🗑️ Slet hold</h3><p class="small muted">Sletter holdet med alle løb, ryttere, oplæg og besvarelser. Kan ikke fortrydes.</p><button class="btn ghost block" style="color:var(--danger);border-color:#f3c3c0" data-act="delteam">Slet ${esc(S.team.name)}</button></div>
+    ${(()=>{ const me = user().uid, uids = S.team.dsUids||[], inv = ui.dsInvite;
+      return `<div class="card"><h3>👥 DS'er på holdet</h3><p class="small muted" style="margin:0 0 6px">Alle DS'er på holdet kan lave oplæg, se rytternes svar og rette holdet.</p>
+      ${uids.map(uid=>`<div class="row" style="gap:8px;padding:10px 0;border-top:1px solid var(--line)"><div class="grow" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(dsEmailOf(uid)||'DS')}</b> ${uid===me?'<span class="tag">Dig</span>':''} ${ownsTeam(S.team,{uid,email:dsEmailOf(uid)})?'<span class="tag dark">Opretter</span>':''}</div>
+        ${ownsTeam(S.team,{uid,email:dsEmailOf(uid)}) ? '' : uid!==me ? `<button class="btn ghost sm" data-act="dsremove" data-id="${uid}">Fjern</button>` : `<button class="btn ghost sm" data-act="dsleave">Forlad holdet</button>`}</div>`).join('')}
+      <button class="btn block" style="margin-top:10px" data-act="dsinvite">+ Inviter en DS</button>
+      <p class="hint" style="margin-top:8px">Du får et link, som du sender privat til den nye DS. Linket virker én gang, og et nyt link gør det gamle ugyldigt.</p>
+      ${inv ? `<p class="small muted" style="margin:6px 0 0">⏳ Et invitationslink er lavet ${ago(inv.ts)} og ikke brugt endnu. <button class="linkbtn" style="font-size:13px" data-act="dsinvitecancel">Annullér linket</button></p>` : ''}</div>` })()}
+    ${ownsTeam(S.team) ? `<div class="card"><h3>🗑️ Slet hold</h3><p class="small muted">Sletter holdet med alle løb, ryttere, oplæg og besvarelser. Kan ikke fortrydes.</p><button class="btn ghost block" style="color:var(--danger);border-color:#f3c3c0" data-act="delteam">Slet ${esc(S.team.name)}</button></div>` : `<p class="small muted" style="text-align:center">Kun holdets opretter kan slette holdet.</p>`}
   </div></div>${homeFab()}${foot()}`;
 }
 
@@ -2341,7 +2403,7 @@ async function exportAll(){
   return {format:'racebrief-export', version:1, exportedAt:new Date().toISOString(), exportedBy:user()?.email||null, project:firebaseConfig.projectId, counts, docs};
 }
 function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); a.remove() }
-const VALID_IMPORT = /^(teams\/[^/]+(\/(races|riders|briefs|entries|codes|members|attendance|suggestions|routes)\/[^/]+)?|users\/[^/]+|logs\/[^/]+)$/;
+const VALID_IMPORT = /^(teams\/[^/]+(\/(races|riders|briefs|entries|codes|members|attendance|suggestions|routes|dsinvite|dsjoin)\/[^/]+)?|users\/[^/]+|logs\/[^/]+)$/;
 
 function adminGroups(teams){
   const by = {}; teams.forEach(t=>{ const k=t.ownerEmail||'(ukendt DS)'; (by[k]=by[k]||[]).push(t) });
@@ -2349,7 +2411,7 @@ function adminGroups(teams){
     <div class="row"><div class="grow"><div class="kicker" style="color:var(--red)">DS</div><b>${esc(email)}</b><div class="small muted">${ts.length} hold</div></div>
       <button class="btn ghost sm" style="color:var(--danger);border-color:#f3c3c0" data-act="admdelds" data-v="${esc(email)}">Slet alt fra DS</button></div>
     ${ts.map(t=>`<div class="row" style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><div class="jersey" style="width:38px;height:38px;border-radius:10px;background:var(--red);color:#fff;display:grid;place-items:center;font-family:var(--cond);font-weight:800;font-size:18px;flex:none">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div>
-      <div class="grow"><b>${esc(t.name)}</b><div class="small muted">Sæson ${esc(t.season||'–')}${t.createdAt?' · oprettet '+new Date(t.createdAt).toLocaleDateString(LOC()):''}</div></div>
+      <div class="grow"><b>${esc(t.name)}</b><div class="small muted">Sæson ${esc(t.season||'–')}${t.createdAt?' · oprettet '+new Date(t.createdAt).toLocaleDateString(LOC()):''}${(t.dsUids||[]).length>1?` · ${t.dsUids.length} DS`:''}</div></div>
       <a class="btn ghost sm" href="#/admin/t/${t.id}">Åbn</a><button class="btn ghost sm" style="color:var(--danger)" data-act="admdelteam" data-id="${t.id}">Slet</button></div>`).join('')}
   </div>`).join('');
 }
@@ -2515,6 +2577,7 @@ async function routeView(p, q, reload){
   if(p[0]==='login'){ if(isDSUser() && !q.get('next')) { location.replace('#/'); return '' } return vLogin(q) }
   if(p[0]==='admin') return (p[1]==='t' && p[2]) ? await vAdminTeam(p[2]) : await vAdmin();
   if(p[0]==='join') return await vJoin(p[1],p[2],p[3]);
+  if(p[0]==='dsjoin') return await vDsJoin(p[1],p[2]);
   if(p[0]==='hold'){ if(!isDSUser()) return vLogin(new URLSearchParams('')); return await vMyTeams() }
   if(p[0]==='t' && p[1]){
     const tid = p[1];
@@ -2528,7 +2591,12 @@ async function routeView(p, q, reload){
     if(!S.team || !(S.team.dsUids||[]).includes(user().uid)) return vNoAccess('ds');
     if(p[2]==='l' && p[3]) return vDsRace(p[3],q);
     if(p[2]==='ryttere'){ await loadPlan(); return vRidersAdmin() }
-    if(p[2]==='hold') return vTeamSettings();
+    if(p[2]==='hold'){
+      ui.dsInvite = await D.get(`${tpath()}/dsinvite/current`).catch(()=>null);
+      const me = user(); if(!S.team.ownerUid && ownsTeam(S.team)){ S.team.ownerUid = me.uid; D.set(tpath(), {ownerUid:me.uid}).catch(()=>{}) }
+      if(!S.team.dsEmails?.[me.uid]){ (S.team.dsEmails ||= {})[me.uid] = me.email; D.set(tpath(), {dsEmails:{[me.uid]:me.email}}).catch(()=>{}) }
+      return vTeamSettings();
+    }
     return vDsHome();
   }
   return await vFront();
@@ -2604,6 +2672,21 @@ document.addEventListener('click', async e=>{
       try{ await fb.sendPasswordResetEmail(auth,em); lmsg('Vi har sendt et link til at nulstille koden – tjek også spam.','ok') }catch(err){ lmsg(esc(fbMsg(err))) } break }
     case 'pastelink': { const t=val('jl'); const m=t.match(/#\/join\/[^\s]+/); if(!m){ lmsg('Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”.'); break } location.hash=m[0]; break }
     case 'lang': setLang(v); await render(false); break;
+    case 'dsinvite': { const code = rid(24); const inv = {code, by:user().email, ts:Date.now()};
+      await fb.setDoc(fb.doc(db,`${tpath()}/dsinvite/current`), inv); ui.dsInvite = inv;
+      logAct('Inviterede DS', {target:S.team.name});
+      await shareOrCopy(`${appUrl()}#/dsjoin/${ctx.teamId}/${code}`, _('🔗 Invitationslink kopieret – send det privat til den nye DS','🔗 Invitation link copied – send it privately to the new DS')); render(false); break }
+    case 'dsinvitecancel': await D.del(`${tpath()}/dsinvite/current`); ui.dsInvite = null; toast('Linket er annulleret'); render(false); break;
+    case 'dsremove': { const em = dsEmailOf(id)||'DS';
+      if(!await confirmBox('Fjern DS?',`${esc(em)} mister adgangen til holdet.`,'Fjern')) break;
+      await fb.setDoc(fb.doc(db,tpath()), {dsUids: fb.arrayRemove(id), dsEmails:{[id]: fb.deleteField()}}, {merge:true});
+      await D.del(`${tpath()}/dsjoin/${id}`).catch(()=>{});
+      S.team.dsUids = (S.team.dsUids||[]).filter(x=>x!==id); if(S.team.dsEmails) delete S.team.dsEmails[id];
+      logAct('Fjernede DS', {target:em}); toast('DS fjernet'); render(false); break }
+    case 'dsleave': { if(!await confirmBox('Forlad holdet?','Du mister adgangen til holdet. En anden DS kan invitere dig igen.','Forlad')) break;
+      const me = user().uid; await logAct('Forlod holdet', {target:S.team.name});
+      await fb.setDoc(fb.doc(db,tpath()), {dsUids: fb.arrayRemove(me), dsEmails:{[me]: fb.deleteField()}}, {merge:true});
+      ctx = null; toast('Du har forladt holdet'); location.hash = '#/'; break }
     case 'logout': {
       const anon = user()?.isAnonymous;
       if(anon && !await confirmBox('Log ud?','Du skal bruge dit personlige link fra din DS for at logge ind igen.','Log ud')) break;
@@ -2612,7 +2695,7 @@ document.addEventListener('click', async e=>{
     /* --- hold --- */
     case 'newteam': { const name=val('tn'); if(!name){ toast('Giv holdet et navn'); break }
       const tid = rid(20); b.disabled=true;
-      await fb.setDoc(fb.doc(db,'teams/'+tid), {name, season:val('ts'), dsUids:[user().uid], ownerEmail:user().email, createdAt:Date.now()});
+      await fb.setDoc(fb.doc(db,'teams/'+tid), {name, season:val('ts'), dsUids:[user().uid], dsEmails:{[user().uid]:user().email}, ownerUid:user().uid, ownerEmail:user().email, createdAt:Date.now()});
       logAct('Oprettede hold', {teamId:tid, teamName:name}); toast('Hold oprettet 🚴'); location.hash='#/t/'+tid; break }
     case 'delteam': { if(!await confirmBox('Slet hold?',`${esc(S.team.name)} og alt holdets data slettes permanent.`,'Slet hold')) break;
       await logAct('Slettede hold', {target:S.team.name}); await deleteTeamFully(ctx.teamId); ctx=null; toast('Holdet er slettet'); location.hash='#/hold'; break }
@@ -2620,7 +2703,7 @@ document.addEventListener('click', async e=>{
     /* --- ryttere (DS) --- */
     case 'pricereq': await priceRequestModal(); break;
     case 'addrider': { const name=val('nname'); if(!name){ toast('Skriv et navn'); break }
-      if(!ctx.demo){ await loadPlan(); if(planLeft()<=0){ await priceRequestModal(); render(false); break } }
+      if(!ctx.demo && ownsTeam(S.team)){ await loadPlan(); if(planLeft()<=0){ await priceRequestModal(); render(false); break } }
       const id_='r-'+slug(name).slice(0,20)+'-'+rid(4).toLowerCase(); const code=rid(10);
       await D.batch([{path:`${tpath()}/riders/${id_}`,data:{bib:Number(val('nbib'))||((S.riders.at(-1)?.bib||10)+1),name,type:''}},{path:`${tpath()}/codes/${id_}`,data:{code}}]);
       logAct('Tilføjede rytter', {target:name}); toast(`${name} tilføjet`); if(PLAN) PLAN.used++; await render(true); setTimeout(()=>document.getElementById('nname')?.focus(),50); break }

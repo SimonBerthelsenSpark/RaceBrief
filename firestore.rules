@@ -3,7 +3,10 @@ rules_version = '2';
 // RaceBrief – sikkerhedsregler
 //
 //  teams/demo/...                 Demo-holdet: åbent for alle, adskilt fra rigtige hold
-//  teams/{teamId}                 Rigtigt hold – ejes af DS'er i dsUids
+//  teams/{teamId}                 Rigtigt hold – alle DS'er i dsUids kan rette det. ownerUid = opretteren:
+//                                 kan ikke fjernes af andre DS'er og er den eneste, der kan slette holdet
+//  teams/{teamId}/dsinvite/current  Engangs-invitation til en ny DS (kode) – kun holdets DS'er
+//  teams/{teamId}/dsjoin/{uid}    Den inviterede DS' kvittering med koden – giver lov til at føje sig selv til dsUids
 //  teams/{teamId}/races|riders|briefs   DS skriver, holdets ryttere læser
 //  teams/{teamId}/entries         Rytterens svar: kun rytteren selv og DS
 //  teams/{teamId}/codes/{riderId} Personlig login-kode pr. rytter – kun DS
@@ -64,11 +67,40 @@ service cloud.firestore {
                   || isMember(t);
       allow create: if isAdmin()
                     || (t != 'demo' && isPassword() && request.resource.data.dsUids == [request.auth.uid]);
+      // Opdatering af holdet – tre veje:
+      //  1) DS på holdet: må rette alt, men opretteren (ownerUid) skal blive på holdet.
+      //     Ældre hold uden ownerUid: opretteren (ownerEmail) må skrive sit eget ownerUid én gang.
+      //  2) Ny DS via invitation: må kun føje sig selv til dsUids (og sin e-mail til dsEmails),
+      //     og kun med koden fra den aktuelle invitation.
+      //  3) DS forlader holdet: må kun fjerne sig selv (opretteren kan ikke forlade holdet).
       allow update: if isAdmin()
                     || (t != 'demo' && isPassword()
                         && request.auth.uid in resource.data.dsUids
-                        && request.auth.uid in request.resource.data.dsUids);
-      allow delete: if t != 'demo' && (isAdmin() || (isPassword() && request.auth.uid in resource.data.dsUids));
+                        && request.auth.uid in request.resource.data.dsUids
+                        && (request.resource.data.get('ownerUid', null) == resource.data.get('ownerUid', null)
+                            || (resource.data.get('ownerUid', null) == null
+                                && request.resource.data.ownerUid == request.auth.uid
+                                && request.auth.token.email == resource.data.get('ownerEmail', '')))
+                        && (resource.data.get('ownerUid', null) == null || resource.data.ownerUid in request.resource.data.dsUids))
+                    || (t != 'demo' && isPassword()
+                        && !(request.auth.uid in resource.data.dsUids)
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dsUids', 'dsEmails'])
+                        && request.resource.data.dsUids.hasAll(resource.data.dsUids)
+                        && request.resource.data.dsUids.size() == resource.data.dsUids.size() + 1
+                        && request.auth.uid in request.resource.data.dsUids
+                        && request.resource.data.get('dsEmails', {}).diff(resource.data.get('dsEmails', {})).affectedKeys().hasOnly([request.auth.uid])
+                        && exists(/databases/$(database)/documents/teams/$(t)/dsinvite/current)
+                        && exists(/databases/$(database)/documents/teams/$(t)/dsjoin/$(request.auth.uid))
+                        && get(/databases/$(database)/documents/teams/$(t)/dsjoin/$(request.auth.uid)).data.code
+                           == get(/databases/$(database)/documents/teams/$(t)/dsinvite/current).data.code)
+                    || (t != 'demo' && isPassword()
+                        && request.auth.uid in resource.data.dsUids
+                        && !(request.auth.uid in request.resource.data.dsUids)
+                        && request.auth.uid != resource.data.get('ownerUid', '')
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dsUids', 'dsEmails'])
+                        && request.resource.data.dsUids.size() == resource.data.dsUids.size() - 1);
+      allow delete: if t != 'demo' && (isAdmin() || (isPassword() && request.auth.uid in resource.data.dsUids
+                                                     && resource.data.get('ownerUid', request.auth.uid) == request.auth.uid));
 
       // Demo: alle må læse og skrive (legeplads – admin nulstiller den)
       // Admin: kan se, slette og gendanne (import) alt på alle hold
@@ -111,6 +143,19 @@ service cloud.firestore {
       match /routes/{raceId} {
         allow read: if isDS(t) || isMember(t);
         allow write: if isDS(t);
+      }
+
+      // Invitation af en ekstra DS
+      match /dsinvite/{id} {
+        allow read, write: if isDS(t);
+      }
+      match /dsjoin/{uid} {
+        allow read: if isDS(t) || (signedIn() && request.auth.uid == uid);
+        allow create, update: if t != 'demo' && isPassword() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['code', 'email', 'ts'])
+          && exists(/databases/$(database)/documents/teams/$(t)/dsinvite/current)
+          && request.resource.data.code == get(/databases/$(database)/documents/teams/$(t)/dsinvite/current).data.code;
+        allow delete: if isDS(t);
       }
 
       match /codes/{riderId} {
