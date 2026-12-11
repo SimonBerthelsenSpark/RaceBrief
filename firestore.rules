@@ -11,6 +11,8 @@ rules_version = '2';
 //  users/{uid}                    Sidst set / login pr. bruger. role == 'admin' giver admin-adgang,
 //                                 approved == true fjerner grænsen på 5 ryttere
 //                                 (kun en admin eller Firebase-konsollen kan sætte role)
+//  teams/{teamId}/attendance/{raceId}   Hvem kører: {riderId: true/false} – hver rytter ændrer kun sin egen linje
+//  teams/{teamId}/suggestions/{id}      Rytternes forslag til nøglesituationer (+ 👍 som like_<riderId>)
 //  logs/{id}                      Aktivitetslog – alle må skrive egne hændelser, kun admin læser
 
 service cloud.firestore {
@@ -70,7 +72,7 @@ service cloud.firestore {
       // Demo: alle må læse og skrive (legeplads – admin nulstiller den)
       // Admin: kan se, slette og gendanne (import) alt på alle hold
       match /{col}/{id} {
-        allow read, write: if (t == 'demo' && col in ['races', 'riders', 'briefs', 'entries']) || isAdmin();
+        allow read, write: if (t == 'demo' && col in ['races', 'riders', 'briefs', 'entries', 'attendance', 'suggestions']) || isAdmin();
       }
 
       // Rigtige hold
@@ -84,6 +86,24 @@ service cloud.firestore {
         allow update: if isDS(t) || (isMember(t) && resource.data.riderId == myRider(t)
                                                  && request.resource.data.riderId == myRider(t));
         allow delete: if isDS(t);
+      }
+
+      // Deltagelse: alle på holdet kan se hvem der kører; rytteren ændrer kun sin egen linje
+      match /attendance/{raceId} {
+        allow read: if isDS(t) || isMember(t);
+        allow create: if isDS(t) || (isMember(t) && request.resource.data.keys().hasOnly([myRider(t)]));
+        allow update: if isDS(t) || (isMember(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly([myRider(t)]));
+        allow delete: if isDS(t);
+      }
+
+      // Forslag til nøglesituationer: rytterne foreslår og giver 👍, DS beslutter
+      match /suggestions/{id} {
+        allow read: if isDS(t) || isMember(t);
+        allow create: if isDS(t) || (isMember(t) && request.resource.data.riderId == myRider(t)
+                                     && request.resource.data.status == 'open');
+        allow update: if isDS(t) || (isMember(t)
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['like_' + myRider(t)]));
+        allow delete: if isDS(t) || (isMember(t) && resource.data.riderId == myRider(t));
       }
 
       match /codes/{riderId} {

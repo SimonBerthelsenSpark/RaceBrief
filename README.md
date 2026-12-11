@@ -21,6 +21,14 @@ Demodata ligger kun i `teams/demo` og blandes aldrig med rigtige hold.
 6. Log ind én gang, så oprettes `users/{din uid}`. Åbn det i **Firestore → Data → users** og tilføj feltet `role = "admin"` (string). Herefter kan du gøre andre til admin fra admin-siden.
 7. Åbn `/#/admin` → **Generér demodata**.
 
+## Funktioner (v3)
+- **Deltagelse pr. løb:** rytteren slår "Jeg kører" til/fra (grund ved afbud ses kun af DS). Danske løb vs. udtagelsesløb. DS ser "x kører · y fra · z mangler", og påmindelser går kun til de relevante.
+- **Klar til start:** tjekliste med cykelcomputer, pulsmåler, gear opladet – og "Tilmeldt via løbets tilmelding" ved danske løb.
+- **Nøglesituationer for alle:** rytterne foreslår og giver 👍, DS sætter ind i planen med ét tryk.
+- **Sæson:** tabel over kørte løb, udvikling over tid og "holdt planen vs. resultat".
+- **Læringer:** alle rytternes læringer samlet med søgning, filtre og holdmøde-visning. Rytteren ser "Mine læringer".
+- **Holdfarver:** DS vælger hold- og accentfarve; tekstfarve og for lyse farver justeres automatisk.
+
 ## Gratis-version og godkendelse
 En ny DS kan have **5 ryttere i alt** (på tværs af sine hold). Herefter vises **Anmod om pris**, som gemmer en anmodning på `users/{uid}.priceRequest`.
 Admin ser anmodningerne øverst under Admin → Oversigt og trykker **Godkend** (`users/{uid}.approved = true`). Godkendte DS'er og admins har ingen grænse.
@@ -35,6 +43,8 @@ teams/{teamId}/briefs/{raceId}       holdets oplæg + holdevaluering
 teams/{teamId}/entries/{raceId__riderId}  rytterens svar
 teams/{teamId}/codes/{riderId}       personlig login-kode (kun DS)
 teams/{teamId}/members/{uid}         enheder logget ind som rytter
+teams/{teamId}/attendance/{raceId}   hvem kører: {riderId: true/false}
+teams/{teamId}/suggestions/{id}      rytternes forslag til nøglesituationer (+ like_<riderId>)
 users/{uid}                          sidst set / sidste login · role: "admin" = admin
 logs/{id}                            aktivitetslog (ts, who, role, action, target, teamName, detail)
 ```
