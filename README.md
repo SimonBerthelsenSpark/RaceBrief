@@ -59,6 +59,9 @@ Admin → **Eksport** henter hele databasen som én JSON-fil:
 ```
 Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importeres igen 1:1 (Admin → Eksport → Importér) – eller læses af ethvert andet værktøj. Aktivitetsloggen kan også hentes som CSV til Excel.
 
+## Brugermanual
+`RaceBrief-brugermanual.pdf` ligger i roden og kan hentes fra appen (forsiden og bunden af alle sider).
+
 ## Bemærk
 - Løbsdatoer for 2027 er *forventede* – tjek DCU's løbskalender.
 - Demodata laver 5–10 tilfældige, fiktive ryttere hver gang den genereres.
