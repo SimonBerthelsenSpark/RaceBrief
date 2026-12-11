@@ -2715,7 +2715,8 @@ function seasonView(){
 const DS_WHO = {id:'ds', name:'DS', bib:'DS'};
 function learnItems(){
   const out = [];
-  S.races.filter(isPast).slice().reverse().forEach(r=>{ (brief(r.id).dsLearn||[]).forEach(l=>{ if(l.text) out.push({r, x:DS_WHO, t:l.text, ds:true}) });
+  // alle løb med læringer – også løb med en dato frem i tiden (fx en DS-læring skrevet før løbet)
+  S.races.slice().reverse().forEach(r=>{ (brief(r.id).dsLearn||[]).forEach(l=>{ if(l.text) out.push({r, x:DS_WHO, t:l.text, ds:true}) });
     S.riders.forEach(x=>{ const t = entry(r.id,x.id).refl3; if(t) out.push({r, x, t}) }) });
   return out;
 }
