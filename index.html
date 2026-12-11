@@ -250,6 +250,20 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 .meet .mnav button{width:64px;height:56px;border-radius:14px;border:0;background:var(--red);color:var(--onp);font-size:28px;font-weight:800}
 .meet .mbar{height:4px;background:var(--asphalt3)} .meet .mbar i{display:block;height:100%;background:var(--red)}
 
+/* ---- v4: GPX-rute og kort ---- */
+.routebox{display:flex;gap:12px;align-items:center;margin-top:12px;background:#fbfaf7;border:1.5px solid var(--line);border-radius:12px;padding:10px}
+.routebox svg.thumb{flex:none;width:92px;height:92px;background:#fff;border-radius:10px;border:1px solid var(--line)}
+.gpxbtn{position:relative;overflow:hidden;display:inline-flex}
+.gpxbtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.routemap{height:320px;border-radius:12px;overflow:hidden;margin-top:10px;background:#e9e6df;border:1.5px solid var(--line);z-index:0;position:relative}
+.ksmark{background:var(--asphalt);color:#fff;border:2px solid #fff;border-radius:50%;display:grid!important;place-items:center;font-family:var(--cond);font-weight:800;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.ksmark.sug{background:#ffd200;color:#15171c;font-size:13px}
+.maphint{font-size:12px;color:var(--muted);margin-top:6px}
+.kspin{border:0;background:#efece5;border-radius:8px;width:32px;height:32px;font-size:15px}
+.ksview.click{cursor:pointer}
+.ksview.click:hover{background:#faf8f3}
+.leaflet-container{font-family:var(--body)}
+
 /* ---- v2: forside, login, demo ---- */
 .logrow{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
 .logrow .lt{flex:none;width:78px;font-size:12px;color:var(--muted);padding-top:2px}
@@ -309,8 +323,8 @@ const firebaseConfig = {
 };
 const DEMO_TEAM = 'demo';
 const DEMO_NAME = 'Team Kvickly Odder U19';
-const TEAM_COLS = ['races','riders','briefs','entries','codes','members','attendance','suggestions'];
-const DEMO_COLS = ['races','riders','briefs','entries','attendance','suggestions'];
+const TEAM_COLS = ['races','riders','briefs','entries','codes','members','attendance','suggestions','routes'];
+const DEMO_COLS = ['races','riders','briefs','entries','attendance','suggestions','routes'];
 
 /* ===================== Firebase ===================== */
 let fb = {}, db, auth, fbErr = '';
@@ -355,20 +369,21 @@ const membership = tid => memberships().find(m=>m.teamId===tid);
 
 /* ===================== State & context ===================== */
 let ctx = null; // {teamId, demo, role:'rider'|'ds', riderId}
-const S = { team:null, races:[], riders:[], briefs:{}, entries:{}, codes:{}, members:[], att:{}, sugg:[] };
-const ui = { tab:{} };
+const S = { team:null, races:[], riders:[], briefs:{}, entries:{}, codes:{}, members:[], att:{}, sugg:[], routes:{} };
+const ui = { tab:{}, mapOpen:{}, mapFocus:{} };
 const tpath = (c=ctx) => `teams/${c.teamId}`;
 const ctxKey = c => c ? [c.teamId,c.role,c.riderId||''].join('|') : '';
 async function useCtx(c, reload){
   const changed = ctxKey(c) !== ctxKey(ctx); ctx = c;
   if(!changed && !reload) return;
   const tp = tpath(c); const dsReal = c.role==='ds' && !c.demo;
-  const [team, races, riders, briefs, entries, codes, members, attendance, sugg] = await Promise.all([
+  const [team, races, riders, briefs, entries, codes, members, attendance, sugg, routes] = await Promise.all([
     D.get(tp), D.list(tp+'/races'), D.list(tp+'/riders'), D.list(tp+'/briefs'),
     (c.role==='ds' || c.demo) ? D.list(tp+'/entries') : D.list(tp+'/entries', ['riderId','==',c.riderId]),
     dsReal ? D.list(tp+'/codes') : [], dsReal ? D.list(tp+'/members') : [],
-    D.list(tp+'/attendance').catch(()=>[]), D.list(tp+'/suggestions').catch(()=>[])
+    D.list(tp+'/attendance').catch(()=>[]), D.list(tp+'/suggestions').catch(()=>[]), D.list(tp+'/routes').catch(()=>[])
   ]);
+  S.routes = Object.fromEntries(routes.map(x=>[x.id, x]));
   S.att = Object.fromEntries(attendance.map(({id, ...rest})=>[id, rest]));
   S.sugg = sugg;
   S.team = team || (c.demo ? {name:DEMO_NAME} : null);
@@ -438,7 +453,7 @@ function logEdit(path, fields){
   const parts = path.split('/'); const col = parts[2], id = parts[3];
   const NAMES = {goal:'mål',focus:'fokus',refl1:'refleksion',refl2:'refleksion',refl3:'refleksion',scoreOwn:'scores',scoreTeam:'scores',scoreCoop:'scores',placement:'placering',checklist:'pakkeliste',
     planInitiative:'plan',planWait:'plan',planFinale:'plan',keySituations:'nøglesituationer',roles:'roller',freeRace:'frit løb',info:'info',name:'navn',date:'dato',endDate:'slutdato',
-    location:'sted',distance:'distance',profile:'profil',bestPlace:'placering',colors:'farver',kind:'løbstype',notGoingReason:'afbud',teamResult:'holdresultat',followedPlan:'holdt planen',evalNotes:'opsamling',bib:'nummer',type:'type',season:'sæson'};
+    location:'sted',distance:'distance',profile:'profil',bestPlace:'placering',gain:'højdemeter',colors:'farver',kind:'løbstype',notGoingReason:'afbud',teamResult:'holdresultat',followedPlan:'holdt planen',evalNotes:'opsamling',bib:'nummer',type:'type',season:'sæson'};
   const f = [...new Set(fields.filter(x=>!['updatedAt','raceId','riderId'].includes(x)).map(x=>NAMES[x]||x))].join(', ');
   if(!col) return logAct('Redigerede hold', {detail:f});
   if(col==='briefs') return logAct('Redigerede oplæg', {target:race(id)?.name||id, detail:f});
@@ -570,7 +585,137 @@ const I = {
   gear:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
   logo:`<svg width="28" height="28" viewBox="0 0 64 64"><path d="M8 44 L22 24 L32 36 L42 18 L56 44" fill="none" stroke="#e2231a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></svg>`
 };
+/* ===================== GPX-rute ===================== */
+function hav(a, b){ const R=6371000, toR=Math.PI/180; const dLat=(b.lat-a.lat)*toR, dLon=(b.lon-a.lon)*toR;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*toR)*Math.cos(b.lat*toR)*Math.sin(dLon/2)**2; return 2*R*Math.asin(Math.sqrt(x)) }
+function parseGPX(text){
+  const xml = new DOMParser().parseFromString(text, 'application/xml');
+  if(xml.getElementsByTagName('parsererror').length) throw new Error('Filen kunne ikke læses som GPX.');
+  let nodes = [...xml.getElementsByTagName('trkpt')]; if(nodes.length < 2) nodes = [...xml.getElementsByTagName('rtept')];
+  const pts = nodes.map(n=>({lat:parseFloat(n.getAttribute('lat')), lon:parseFloat(n.getAttribute('lon')), ele:parseFloat(n.getElementsByTagName('ele')[0]?.textContent)})).filter(p=>isFinite(p.lat) && isFinite(p.lon));
+  if(pts.length < 2) throw new Error('Der er ingen rutepunkter i filen.');
+  let d = 0; pts.forEach((p,i)=>{ if(i) d += hav(pts[i-1], p); p.d = d });
+  if(d < 100) throw new Error('Ruten er for kort til at blive læst ind.');
+  const hasEle = pts.filter(p=>isFinite(p.ele)).length > pts.length*.5;
+  let gain = 0;
+  if(hasEle){ // udglat højden og summer stigninger
+    const raw = pts.map(p=>isFinite(p.ele) ? p.ele : null); let last = raw.find(v=>v!=null) ?? 0;
+    const filled = raw.map(v=> v==null ? last : (last=v));
+    const w = 6, sm = filled.map((_,i)=>{ let s=0,c=0; for(let k=Math.max(0,i-w); k<=Math.min(filled.length-1,i+w); k++){ s+=filled[k]; c++ } return s/c });
+    for(let i=1;i<sm.length;i++){ const dv = sm[i]-sm[i-1]; if(dv>0) gain += dv }
+    pts.forEach((p,i)=>p.ele = sm[i]);
+  }
+  const N = Math.min(1000, pts.length), out = []; let j = 0;
+  for(let k=0;k<N;k++){ const t = d*k/(N-1); while(j < pts.length-2 && pts[j+1].d < t) j++;
+    const a = pts[j], b = pts[j+1] || a; const f = b.d>a.d ? Math.min(1,Math.max(0,(t-a.d)/(b.d-a.d))) : 0;
+    out.push({lat:a.lat+(b.lat-a.lat)*f, lon:a.lon+(b.lon-a.lon)*f, ele: hasEle ? a.ele+(b.ele-a.ele)*f : null, d:t}) }
+  const nm = (xml.getElementsByTagName('trk')[0]?.getElementsByTagName('name')[0] || xml.getElementsByTagName('name')[0])?.textContent?.trim() || '';
+  return { lat: out.map(p=>+p.lat.toFixed(5)), lon: out.map(p=>+p.lon.toFixed(5)), ele: hasEle ? out.map(p=>Math.round(p.ele)) : [],
+           d: out.map(p=>+(p.d/1000).toFixed(3)), dist: +(d/1000).toFixed(1), gain: Math.round(gain), name: nm.slice(0,80) };
+}
+const kmToIdx = (rt, km) => { const k = Number(String(km).replace(',','.')); if(!isFinite(k)) return -1; let best=0, bd=1e9; rt.d.forEach((v,i)=>{ const x=Math.abs(v-k); if(x<bd){ bd=x; best=i } }); return best };
+const nearestIdx = (rt, lat, lon) => { let best=0, bd=1e18; const c=Math.cos(lat*Math.PI/180); rt.lat.forEach((a,i)=>{ const dy=a-lat, dx=(rt.lon[i]-lon)*c, v=dx*dx+dy*dy; if(v<bd){ bd=v; best=i } }); return best };
+const fmtKm = v => (Math.round(v*10)/10).toString().replace('.',',');
+function routeThumb(rt, size=92){
+  const lat0 = rt.lat.reduce((a,b)=>a+b,0)/rt.lat.length, c = Math.cos(lat0*Math.PI/180);
+  const xs = rt.lon.map(v=>v*c), ys = rt.lat.map(v=>-v);
+  const minX=Math.min(...xs), maxX=Math.max(...xs), minY=Math.min(...ys), maxY=Math.max(...ys);
+  const sc = (size-16)/Math.max(maxX-minX, maxY-minY, 1e-9), ox = (size-(maxX-minX)*sc)/2, oy = (size-(maxY-minY)*sc)/2;
+  const P = i => [(xs[i]-minX)*sc+ox, (ys[i]-minY)*sc+oy];
+  const step = Math.max(1, Math.floor(xs.length/250)); const idx = []; for(let i=0;i<xs.length;i+=step) idx.push(i); idx.push(xs.length-1);
+  const d = idx.map((i,k)=>{ const [x,y]=P(i); return `${k?'L':'M'}${x.toFixed(1)},${y.toFixed(1)}` }).join(' ');
+  const [sx,sy]=P(0), [ex,ey]=P(xs.length-1);
+  return `<svg class="thumb" viewBox="0 0 ${size} ${size}" aria-label="Rutens forløb"><path d="${d}" fill="none" style="stroke:var(--red)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${ex}" cy="${ey}" r="4.5" fill="#15171c" stroke="#fff" stroke-width="1.5"/><circle cx="${sx}" cy="${sy}" r="4.5" fill="#17a864" stroke="#fff" stroke-width="1.5"/></svg>`;
+}
+function routeProfile(r, rt, h){
+  const W=400, H=80, dist = rt.dist || rt.d.at(-1) || 1; const lo = Math.min(...rt.ele), hi = Math.max(...rt.ele), span = Math.max(hi-lo, 30);
+  const step = Math.max(1, Math.floor(rt.ele.length/300)); const idx=[]; for(let i=0;i<rt.ele.length;i+=step) idx.push(i); idx.push(rt.ele.length-1);
+  const d = idx.map((i,k)=>`${k?'L':'M'}${(rt.d[i]/dist*W).toFixed(1)},${(H-6-(rt.ele[i]-lo)/span*(H-20)).toFixed(1)}`).join(' ');
+  const id = 'gr'+hashStr(r.id||'x');
+  const marks = (brief(r.id).keySituations||[]).filter(k=>k.km!=='' && k.km!=null && isFinite(Number(String(k.km).replace(',','.')))).map(k=>{ const x = Math.min(1,Math.max(0,Number(String(k.km).replace(',','.'))/dist))*W; return `<line x1="${x}" x2="${x}" y1="4" y2="${H}" stroke="#ffd200" stroke-width="1.5" stroke-dasharray="3 3"/>` }).join('');
+  return `<svg class="elev" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${h}px" aria-label="Højdeprofil">
+    <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--red);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--red);stop-opacity:0"/></linearGradient></defs>
+    <path d="${d} L${W},${H} L0,${H} Z" fill="url(#${id})"/><path d="${d}" fill="none" style="stroke:var(--red)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>${marks}</svg>
+    <div class="row small" style="justify-content:space-between;color:#8a8fa0;margin-top:2px"><span>0 km · ${lo} m</span><span>↗ ${rt.gain||0} hm · max ${hi} m</span><span>${fmtKm(dist)} km</span></div>`;
+}
+
+/* --- kort (Leaflet, hentes først når kortet åbnes) --- */
+let leafletP = null; const liveMaps = [];
+function loadLeaflet(){
+  if(window.L && window.L.map) return Promise.resolve(); if(leafletP) return leafletP;
+  leafletP = new Promise((res, rej)=>{
+    const l = document.createElement('link'); l.rel='stylesheet'; l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(l);
+    const sc = document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    sc.onload = res; sc.onerror = ()=>{ leafletP=null; rej(new Error('Kortet kunne ikke hentes')) }; document.head.appendChild(sc);
+  });
+  return leafletP;
+}
+async function initMaps(){
+  liveMaps.splice(0).forEach(m=>{ try{ m.remove() }catch{} });
+  const els = [...document.querySelectorAll('.routemap[data-race]')]; if(!els.length) return;
+  try{ await loadLeaflet() }catch(e){ els.forEach(el=>el.innerHTML='<p class="hint" style="padding:14px">Kortet kunne ikke indlæses – tjek internetforbindelsen. Højdeprofilen virker stadig.</p>'); return }
+  const LF = window.L;
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--red').trim() || '#e2231a';
+  els.forEach(el=>{
+    if(!el.isConnected) return; const raceId = el.dataset.race, rt = S.routes[raceId]; if(!rt) return;
+    const map = LF.map(el, {scrollWheelZoom:false}); liveMaps.push(map);
+    LF.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18, attribution:'© OpenStreetMap'}).addTo(map);
+    const ll = rt.lat.map((a,i)=>[a, rt.lon[i]]);
+    const line = LF.polyline(ll, {color, weight:5, opacity:.9}).addTo(map);
+    LF.circleMarker(ll[0], {radius:7, color:'#fff', weight:2, fillColor:'#17a864', fillOpacity:1}).addTo(map).bindTooltip('Start');
+    LF.circleMarker(ll.at(-1), {radius:7, color:'#fff', weight:2, fillColor:'#15171c', fillOpacity:1}).addTo(map).bindTooltip('Mål');
+    const ks = brief(raceId).keySituations || [];
+    ks.forEach((k,n)=>{ const i = kmToIdx(rt, k.km); if(i<0 || k.km==='' || k.km==null) return;
+      LF.marker(ll[i], {icon:LF.divIcon({className:'ksmark', html:String(n+1), iconSize:[28,28]})}).addTo(map)
+        .bindPopup(`<b>${n+1} · km ${esc(k.km)}</b>${k.type?' · '+esc(k.type):''}<br>${esc(k.text||'')}`) });
+    openSugg(raceId).forEach(sg=>{ const i = kmToIdx(rt, sg.km); if(i<0 || !sg.km) return;
+      LF.marker(ll[i], {icon:LF.divIcon({className:'ksmark sug', html:'💡', iconSize:[26,26]})}).addTo(map)
+        .bindPopup(`<b>Forslag · km ${esc(sg.km)}</b>${sg.type?' · '+esc(sg.type):''}<br>${esc(sg.text)}<br><span style="color:#6a6f7d">👍 ${likesOf(sg).length}</span>`) });
+    const f = ui.mapFocus?.[raceId];
+    if(f!=null && kmToIdx(rt,f)>=0) map.setView(ll[kmToIdx(rt,f)], 14); else map.fitBounds(line.getBounds(), {padding:[18,18]});
+    const canAdd = !isPast(race(raceId)) && (ctx.role==='ds' || (ctx.role==='rider' && ctx.riderId));
+    if(canAdd) map.on('click', e=>{ const i = nearestIdx(rt, e.latlng.lat, e.latlng.lng);
+      if(hav({lat:e.latlng.lat, lon:e.latlng.lng}, {lat:rt.lat[i], lon:rt.lon[i]}) > 1500){ toast('Tryk tættere på ruten'); return }
+      addAtKm(raceId, rt.d[i]) });
+  });
+}
+async function addAtKm(raceId, km){
+  const kmTxt = fmtKm(km);
+  if(ctx.role==='ds'){
+    const o = docObj('briefs', raceId); const a = [...(o.keySituations||[])];
+    if(a.length >= 6){ toast('Max 6 nøglesituationer – fjern en først'); return }
+    const m = await ksModal(`Ny nøglesituation ved km ${kmTxt}`, 'Den kommer direkte ind i holdets plan.', kmTxt, 'Tilføj til planen');
+    if(!m) return; a.push(m); await saveNow('briefs', raceId, {keySituations:a}); ui.mapFocus[raceId] = m.km; toast('✓ Tilføjet til planen'); render(false);
+  } else {
+    await suggestModal(raceId, kmTxt);
+  }
+}
+async function ksModal(title, sub, km, okLabel){
+  const m = await modal(`<h2>${title}</h2><p class="muted small">${sub}</p>
+    <label class="lbl">Type</label><div class="chips" id="sgt">${KS_TYPES.map(([e,t],i)=>`<button type="button" class="chip ${i===0?'on':''}" data-t="${t}" onclick="this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));this.classList.add('on')">${e} ${t}</button>`).join('')}</div>
+    <div class="row" style="gap:8px"><div style="width:90px"><label class="lbl">Km</label><input type="text" inputmode="decimal" id="sgk" value="${esc(km||'')}" placeholder="fx 42"></div><div class="grow"><label class="lbl">Hvad sker der?</label><input type="text" id="sgx" placeholder="fx Kort, stejl stigning efter byskiltet"></div></div>
+    <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">${okLabel}</button></div>`);
+  if(!m) return null; const text = m.querySelector('#sgx').value.trim(); if(!text){ toast('Skriv hvad der sker'); return null }
+  return {type:m.querySelector('#sgt .chip.on')?.dataset.t||'', km:m.querySelector('#sgk').value.trim(), text};
+}
+async function suggestModal(raceId, km){
+  const rc = race(raceId); const v = await ksModal('Foreslå en nøglesituation', `${esc(rc.name)} – dit forslag kan ses af holdet, og DS kan sætte det ind i planen.`, km, 'Send forslag');
+  if(!v) return;
+  const sg = {raceId, riderId:ctx.riderId, ...v, status:'open', ts:Date.now()};
+  const sid = rid(14); await D.set(`${tpath()}/suggestions/${sid}`, sg); S.sugg.push({id:sid, ...sg});
+  if(v.km) ui.mapFocus[raceId] = v.km;
+  logAct('Foreslog nøglesituation', {target:`${rc.name}: ${v.text}`}); toast('💡 Forslag sendt'); render(false);
+}
+function mapBlock(r, hintAdd){
+  const rt = S.routes[r.id]; if(!rt) return '';
+  const open = ui.mapOpen?.[r.id];
+  return `<div style="margin-top:10px"><button class="btn ghost sm" data-act="maptoggle" data-id="${r.id}">${open ? '▲ Skjul kortet' : '🗺 Vis rute på kort'}</button>
+    ${open ? `<div class="routemap" data-race="${r.id}"></div><div class="maphint">${hintAdd ? '👆 Tryk på ruten for at '+hintAdd+' ved det sted. ' : ''}Tryk på en nål for at se nøglesituationen.</div>` : ''}</div>`;
+}
+
 function elevSvg(r, h=76){
+  const rt = S.routes?.[r.id]; if(rt && rt.ele && rt.ele.length > 1) return routeProfile(r, rt, h);
   const rnd = rng(hashStr(r.id||r.name||'x')); const p = r.profile||[];
   const tt = p.includes('Enkeltstart') && !p.includes('Bakket') && !p.includes('Kuperet');
   const amp = p.includes('Bakket') ? .9 : p.includes('Kuperet') ? .55 : tt ? .08 : .2;
@@ -785,7 +930,7 @@ function raceHead(r, backHref, backLabel){
     <a class="back" href="${backHref}">‹ ${backLabel}</a>
     <div class="row" style="margin-top:10px">${countdown(r)}${r.home?'<span class="tag red">Hjemmeløb</span>':''}</div>
     <h1>${esc(r.name)}</h1>
-    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}</div>
+    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
     ${r.dateNote?`<div class="small" style="color:#ffd200;margin-top:6px">${esc(r.dateNote)}</div>`:''}
     ${elevSvg(r)}
   </div></section>`;
@@ -804,7 +949,8 @@ function briefView(r, me){
     ${b.freeRace ? '<p>🎲 <b>Ingen bundne opgaver</b> – alle kører frit / på chancen.</p>' :
       roles.length ? roles.filter(x=>x.riderId!==me).map(x=>{ const rr=rider(x.riderId); const off = rr && att(r.id,rr.id)==='no'; return `<div class="row small" style="padding:6px 0;${off?'opacity:.45':''}"><div class="bib" style="width:40px;height:32px;font-size:18px">${rr?esc(rr.bib):'–'}</div><div><b>${rr?esc(rr.name):'Alle'}</b> · ${esc(x.task)}${x.note?` <span class="muted">– ${esc(x.note)}</span>`:''}${off?' <i>(kører ikke)</i>':''}</div></div>` }).join('') : '<p class="empty">Ingen opgaver fordelt endnu.</p>'}
     <label class="lbl">Nøglesituationer på ruten</label>
-    ${(b.keySituations||[]).filter(k=>k.text||k.km).map(k=>`<div class="ksview"><div class="km">${k.km?`km ${esc(k.km)}`:'—'}</div><div>${k.type?`<b>${esc(k.type)}</b> · `:''}${esc(k.text)}${k.from&&rider(k.from)?` <span class="small muted">(forslag fra ${esc(rider(k.from).name.split(' ')[0])})</span>`:''}</div></div>`).join('') || '<p class="empty">Ikke udfyldt endnu.</p>'}
+    ${(b.keySituations||[]).filter(k=>k.text||k.km).map(k=>`<div class="ksview ${S.routes[r.id]&&k.km?'click':''}" ${S.routes[r.id]&&k.km?`data-act="ksfocus" data-id="${r.id}" data-v="${esc(k.km)}" title="Vis på kortet"`:''}><div class="km">${k.km?`km ${esc(k.km)}`:'—'}</div><div>${k.type?`<b>${esc(k.type)}</b> · `:''}${esc(k.text)}${k.from&&rider(k.from)?` <span class="small muted">(forslag fra ${esc(rider(k.from).name.split(' ')[0])})</span>`:''}</div></div>`).join('') || '<p class="empty">Ikke udfyldt endnu.</p>'}
+    ${me ? mapBlock(r, isPast(r) ? '' : 'foreslå en nøglesituation') : ''}
     ${me && !isPast(r) ? `<div class="sugbox"><div class="row"><b class="grow small">💡 Forslag fra holdet</b><button class="btn ghost sm" data-act="suggest" data-id="${r.id}">+ Foreslå</button></div>
       ${openSugg(r.id).map(sg=>suggRow(sg, me, false)).join('') || '<p class="hint" style="margin:6px 0 0">Kender du ruten? Foreslå en nøglesituation – DS kan sætte den ind i planen. Giv 👍 til de andres forslag.</p>'}</div>` : ''}
     <label class="lbl">Vores plan for løbet</label>
@@ -929,6 +1075,11 @@ function dsBriefEdit(r){
     <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Dato</label><input type="date" data-doc="${R}" data-f="date" value="${esc(r.date)}"></div><div class="grow"><label class="lbl">Slutdato <small>(etape)</small></label><input type="date" data-doc="${R}" data-f="endDate" value="${esc(r.endDate)}"></div></div>
     <div class="row" style="gap:8px"><div style="width:110px"><label class="lbl">Distance <small>(km)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="distance" value="${esc(r.distance)}" placeholder="fx 112"></div>
     <div class="grow"><label class="lbl">Sted</label><input type="text" data-doc="${R}" data-f="location" value="${esc(r.location)}"></div></div>
+    <label class="lbl">Rute <small>(GPX-fil)</small></label>
+    ${S.routes[r.id] ? (()=>{ const rt=S.routes[r.id]; return `<div class="routebox">${routeThumb(rt)}<div class="grow" style="min-width:0"><b>${esc(rt.name||rt.fileName||'Rute')}</b><div class="small muted">${fmtKm(rt.dist)} km · ↗ ${rt.gain||0} hm${rt.ele?.length?'':' · uden højdedata'}</div>
+        <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm gpxbtn">↻ Ny GPX<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" data-gpx="${r.id}"></label><button class="btn ghost sm" style="color:var(--danger)" data-act="delroute" data-id="${r.id}">Fjern</button></div></div></div>` })()
+      : `<label class="btn ghost block gpxbtn" style="margin-top:2px">📍 Upload GPX-fil<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" data-gpx="${r.id}"></label>
+         <p class="hint" style="margin-top:6px">Eksportér ruten fra fx Strava, Garmin Connect eller RideWithGPS. Distance, højdemeter og profil udfyldes automatisk.</p>`}
     <label class="lbl">Profil</label><div class="chips">${PROFILES.map(p=>`<button class="chip ${(r.profile||[]).includes(p)?'on':''}" data-act="profile" data-id="${r.id}" data-v="${p}">${p}</button>`).join('')}</div>
     <label class="lbl">Løbstype</label><div class="seg">${[['dk','🇩🇰 Dansk løb'],['udtagelse','✈ Udtagelsesløb']].map(([k,l])=>`<button class="${kindOf(r)===k?'on ja':''}" data-act="kind" data-id="${r.id}" data-v="${k}">${l}</button>`).join('')}</div>
     <p class="hint" style="margin-top:6px">${kindOf(r)==='dk' ? 'Åbent for alle – rytterne tilmelder sig selv via løbet og melder til her.' : 'Kun udtagne ryttere – fortæl holdet hvem der er udtaget, så melder de sig til her.'}</p>
@@ -948,8 +1099,9 @@ function dsBriefEdit(r){
     </div>`).join('')}<button class="btn ghost sm" data-act="addrole" data-id="${r.id}">+ Tilføj opgave</button></div>`}
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Nøglesituationer på ruten</div>
-    <p class="hint" style="margin-top:6px">Vind, smalle veje, bakker, finale – hvor bliver løbet afgjort? Med km-angivelse vises de på profilen.</p>
-    ${ks.map((k,i)=>`<div class="ks"><div class="n">${i+1}</div><input type="text" inputmode="decimal" data-ks="${i}" data-k="km" data-doc="${Db}" value="${esc(k.km)}" placeholder="km"><input type="text" data-ks="${i}" data-k="text" data-doc="${Db}" value="${esc(k.text)}" placeholder="${esc(k.type||'Beskrivelse')}…"><button class="x" data-act="delks" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>`).join('')}
+    <p class="hint" style="margin-top:6px">Vind, smalle veje, bakker, finale – hvor bliver løbet afgjort? Med km-angivelse vises de på profilen${S.routes[r.id]?' og kortet':''}.</p>
+    ${ks.map((k,i)=>`<div class="ks" ${S.routes[r.id]?'style="grid-template-columns:30px 62px 1fr 32px 28px"':''}><div class="n">${i+1}</div><input type="text" inputmode="decimal" data-ks="${i}" data-k="km" data-doc="${Db}" value="${esc(k.km)}" placeholder="km"><input type="text" data-ks="${i}" data-k="text" data-doc="${Db}" value="${esc(k.text)}" placeholder="${esc(k.type||'Beskrivelse')}…">${S.routes[r.id]?`<button class="kspin" data-act="ksfocus" data-id="${r.id}" data-v="${esc(k.km)}" title="Vis på kortet" aria-label="Vis på kortet" ${k.km?'':'disabled style="opacity:.3"'}>📍</button>`:''}<button class="x" data-act="delks" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>`).join('')}
+    ${mapBlock(r, 'tilføje en nøglesituation')}
     ${ks.length<6?`<div class="chips" style="margin-top:6px">${KS_TYPES.map(([e,t])=>`<button class="chip add" data-act="addks" data-id="${r.id}" data-v="${t}">${e} ${t}</button>`).join('')}</div>`:'<p class="hint">Max 6 – vælg de vigtigste.</p>'}
     ${openSugg(r.id).length ? `<div class="sugbox"><b class="small">💡 Forslag fra rytterne (${openSugg(r.id).length})</b><p class="hint" style="margin:2px 0 0">Sæt de bedste ind i planen med ét tryk – eller afvis dem.</p>${openSugg(r.id).map(sg=>suggRow(sg, null, true)).join('')}</div>` : '<p class="hint" style="margin-top:10px">💡 Rytterne kan foreslå nøglesituationer – de dukker op her.</p>'}
   </div>
@@ -1237,7 +1389,7 @@ async function exportAll(){
   return {format:'racebrief-export', version:1, exportedAt:new Date().toISOString(), exportedBy:user()?.email||null, project:firebaseConfig.projectId, counts, docs};
 }
 function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); a.remove() }
-const VALID_IMPORT = /^(teams\/[^/]+(\/(races|riders|briefs|entries|codes|members|attendance|suggestions)\/[^/]+)?|users\/[^/]+|logs\/[^/]+)$/;
+const VALID_IMPORT = /^(teams\/[^/]+(\/(races|riders|briefs|entries|codes|members|attendance|suggestions|routes)\/[^/]+)?|users\/[^/]+|logs\/[^/]+)$/;
 
 function adminGroups(teams){
   const by = {}; teams.forEach(t=>{ const k=t.ownerEmail||'(ukendt DS)'; (by[k]=by[k]||[]).push(t) });
@@ -1317,6 +1469,7 @@ function demoOps(){
   };
   const B = remap(briefs), P = remap(pool);
   const tp = 'teams/'+DEMO_TEAM; const ops = [{path:tp, data:{name:DEMO_NAME, season:'2027', demo:true}}];
+  const DR = demoRoute(); races.forEach(r=>{ if(r.id==='meldgaard-2027'){ r.distance='98'; r.gain=DR.gain } });
   riders.forEach(r=>ops.push({path:`${tp}/riders/${r.id}`,data:r}));
   races.forEach(r=>ops.push({path:`${tp}/races/${r.id}`,data:r}));
   Object.entries(B).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
@@ -1346,11 +1499,24 @@ function demoOps(){
   attOps['ordrup-2027'] = {[slot(1).id]:true, [slot(2).id]:true};
   attOps['udland-2027'] = Object.fromEntries([slot(0),slot(1),slot(2),slot(4)].map(x=>[x.id,true]));
   Object.entries(attOps).forEach(([raceId,m])=>ops.push({path:`${tp}/attendance/${raceId}`, data:m}));
+  // demo-rute (opdigtet sløjfe) til Meldgaardløbet, så kort og profil kan prøves
+  ops.push({path:`${tp}/routes/meldgaard-2027`, data:DR, replace:true});
   // forslag til nøglesituationer på Meldgaard
   const sA = slot(4), sB = slot(3);
   ops.push({path:`${tp}/suggestions/demo-s1`, data:{raceId:'meldgaard-2027', riderId:sA.id, type:'Bakke', km:'42', text:'Kort, stejl stigning lige efter byskiltet – her plejer de store hold at angribe', status:'open', ts:Date.now()-86400e3, ['like_'+slot(0).id]:true, ['like_'+slot(1).id]:true}});
   ops.push({path:`${tp}/suggestions/demo-s2`, data:{raceId:'meldgaard-2027', riderId:sB.id, type:'Smal vej', km:'71', text:'800 m grusvej – kom forrest inden svinget', status:'open', ts:Date.now()-3600e3, ['like_'+sA.id]:true}});
   return ops;
+}
+function demoRoute(){
+  const N = 900, c = {lat:56.92, lon:9.80}, pts = [];
+  for(let i=0;i<N;i++){ const t = i/(N-1)*Math.PI*2; const r = 9.5*(1 + .22*Math.sin(3*t+.4) + .08*Math.sin(7*t) + .05*Math.cos(11*t));
+    pts.push({lat: c.lat + r*Math.cos(t)/111, lon: c.lon + r*Math.sin(t)/(111*Math.cos(c.lat*Math.PI/180))}) }
+  let d=0; pts.forEach((p,i)=>{ if(i) d += hav(pts[i-1], p); p.d = d });
+  const k = 98000/d; pts.forEach(p=>{ p.d *= k });
+  pts.forEach(p=>{ const x = p.d/1000; p.ele = 32 + 14*Math.sin(x/9) + 9*Math.sin(x/3.7+1) + 38*Math.exp(-(((x-42)/2.2)**2)) + 22*Math.exp(-(((x-77)/3)**2)) });
+  let gain = 0; for(let i=1;i<N;i++){ const dv = pts[i].ele-pts[i-1].ele; if(dv>0) gain += dv }
+  return {lat:pts.map(p=>+p.lat.toFixed(5)), lon:pts.map(p=>+p.lon.toFixed(5)), ele:pts.map(p=>Math.round(p.ele)), d:pts.map(p=>+(p.d/1000).toFixed(3)),
+          dist:98, gain:Math.round(gain), name:'Demo-rute (opdigtet)', fileName:'demo.gpx', uploadedAt:Date.now()};
 }
 async function wipeTeamOps(tid, cols){
   const lists = await Promise.all(cols.map(c=>D.list(`teams/${tid}/${c}`).then(a=>a.map(d=>({del:true,path:`teams/${tid}/${c}/${d.id}`})))));
@@ -1427,11 +1593,27 @@ async function render(reload=true){
   if(my !== rendering || html==='') return;
   applyTheme(ctx && !ctx.demo ? S.team?.colors : null);
   const y = reload ? 0 : window.scrollY;
+  liveMaps.splice(0).forEach(m=>{ try{ m.remove() }catch{} });
   document.getElementById('app').innerHTML = html; window.scrollTo(0,y);
+  initMaps();
 }
 window.addEventListener('hashchange', ()=>render(true));
 
 /* ===================== Events ===================== */
+document.addEventListener('change', async e=>{
+  const el = e.target; if(!el.dataset?.gpx) return; const raceId = el.dataset.gpx, f = el.files?.[0]; if(!f) return;
+  try{
+    if(f.size > 25e6) throw new Error('Filen er for stor (max 25 MB).');
+    toast('Læser ruten…');
+    const rt = parseGPX(await f.text());
+    const data = {...rt, fileName:f.name, uploadedAt:Date.now()};
+    await D.batch([{path:`${tpath()}/routes/${raceId}`, data, replace:true}]); S.routes[raceId] = {id:raceId, ...data};
+    await saveNow('races', raceId, {distance:String(rt.dist), gain:rt.gain||null});
+    logAct('Uploadede GPX-rute', {target:race(raceId)?.name, detail:`${fmtKm(rt.dist)} km · ${rt.gain} hm`});
+    toast(`📍 Rute indlæst: ${fmtKm(rt.dist)} km · ↗ ${rt.gain} hm`); render(false);
+  }catch(err){ console.error(err); toast(err.message || 'Kunne ikke læse filen'); }
+  el.value = '';
+});
 document.addEventListener('input', e=>{
   const el = e.target;
   if(el.id==='lq'){ ui.lq = el.value; clearTimeout(ui.lqt); ui.lqt = setTimeout(async()=>{ await render(false); const q=document.getElementById('lq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
@@ -1527,15 +1709,11 @@ document.addEventListener('click', async e=>{
     case 'dsgoing': { const rr=rider(b.dataset.r); await setGoing(id, b.dataset.r, v==='yes'); toast(`${rr?.name.split(' ')[0]||''} ${v==='yes'?'kører':'kører ikke'}`); render(false); break }
     case 'kind': await saveNow('races',id,{kind:v}); render(false); break;
     case 'theme': { const c={primary:b.dataset.p, accent:b.dataset.a}; S.team.colors=c; applyTheme(c); await saveNow('team','',{colors:c}); render(false); break }
-    case 'suggest': { const rc=race(id); const m=await modal(`<div class="kicker" style="color:var(--red)">${esc(rc.name)}</div><h2>Foreslå en nøglesituation</h2>
-        <p class="muted small">Hvor bliver løbet afgjort? Dit forslag kan ses af holdet, og DS kan sætte det ind i planen.</p>
-        <label class="lbl">Type</label><div class="chips" id="sgt">${KS_TYPES.map(([e,t],i)=>`<button type="button" class="chip ${i===0?'on':''}" data-t="${t}" onclick="this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));this.classList.add('on')">${e} ${t}</button>`).join('')}</div>
-        <div class="row" style="gap:8px"><div style="width:90px"><label class="lbl">Km</label><input type="text" inputmode="decimal" id="sgk" placeholder="fx 42"></div><div class="grow"><label class="lbl">Hvad sker der?</label><input type="text" id="sgx" placeholder="fx Kort, stejl stigning efter byskiltet"></div></div>
-        <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">Send forslag</button></div>`);
-      if(!m) break; const text=m.querySelector('#sgx').value.trim(); if(!text){ toast('Skriv hvad der sker'); break }
-      const sg = {raceId:id, riderId:ctx.riderId, type:m.querySelector('#sgt .chip.on')?.dataset.t||'', km:m.querySelector('#sgk').value.trim(), text, status:'open', ts:Date.now()};
-      const sid = rid(14); await D.set(`${tpath()}/suggestions/${sid}`, sg); S.sugg.push({id:sid, ...sg});
-      logAct('Foreslog nøglesituation', {target:`${rc.name}: ${text}`}); toast('💡 Forslag sendt'); render(false); break }
+    case 'suggest': await suggestModal(id, ''); break;
+    case 'maptoggle': ui.mapOpen[id] = !ui.mapOpen[id]; if(!ui.mapOpen[id]) delete ui.mapFocus[id]; render(false); break;
+    case 'ksfocus': ui.mapOpen[id] = true; ui.mapFocus[id] = v; await render(false); document.querySelector(`.routemap[data-race="${id}"]`)?.scrollIntoView({behavior:'smooth', block:'center'}); break;
+    case 'delroute': { if(!await confirmBox('Fjern ruten?','GPX-ruten fjernes fra løbet. Nøglesituationerne bliver liggende.','Fjern')) break;
+      await D.del(`${tpath()}/routes/${id}`); delete S.routes[id]; await saveNow('races', id, {gain:null}); logAct('Fjernede GPX-rute', {target:race(id)?.name}); toast('Ruten er fjernet'); render(false); break }
     case 'like': { const sg=S.sugg.find(x=>x.id===id); const f='like_'+ctx.riderId; const on = sg[f]!==true; sg[f] = on ? true : null; await D.set(`${tpath()}/suggestions/${id}`, {[f]: on ? true : null}); render(false); break }
     case 'delsugg': { if(!await confirmBox('Slet dit forslag?','Forslaget fjernes for hele holdet.','Slet')) break; await D.del(`${tpath()}/suggestions/${id}`); S.sugg = S.sugg.filter(x=>x.id!==id); render(false); break }
     case 'sugadd': { const sg=S.sugg.find(x=>x.id===id); const o=docObj('briefs',sg.raceId); const a=[...(o.keySituations||[])];

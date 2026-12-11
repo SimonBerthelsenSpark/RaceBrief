@@ -13,6 +13,7 @@ rules_version = '2';
 //                                 (kun en admin eller Firebase-konsollen kan sætte role)
 //  teams/{teamId}/attendance/{raceId}   Hvem kører: {riderId: true/false} – hver rytter ændrer kun sin egen linje
 //  teams/{teamId}/suggestions/{id}      Rytternes forslag til nøglesituationer (+ 👍 som like_<riderId>)
+//  teams/{teamId}/routes/{raceId}       GPX-rute (forenklet til ~1000 punkter) – DS skriver, holdet læser
 //  logs/{id}                      Aktivitetslog – alle må skrive egne hændelser, kun admin læser
 
 service cloud.firestore {
@@ -72,7 +73,7 @@ service cloud.firestore {
       // Demo: alle må læse og skrive (legeplads – admin nulstiller den)
       // Admin: kan se, slette og gendanne (import) alt på alle hold
       match /{col}/{id} {
-        allow read, write: if (t == 'demo' && col in ['races', 'riders', 'briefs', 'entries', 'attendance', 'suggestions']) || isAdmin();
+        allow read, write: if (t == 'demo' && col in ['races', 'riders', 'briefs', 'entries', 'attendance', 'suggestions', 'routes']) || isAdmin();
       }
 
       // Rigtige hold
@@ -104,6 +105,12 @@ service cloud.firestore {
         allow update: if isDS(t) || (isMember(t)
                           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['like_' + myRider(t)]));
         allow delete: if isDS(t) || (isMember(t) && resource.data.riderId == myRider(t));
+      }
+
+      // GPX-rute pr. løb: DS uploader, holdet ser
+      match /routes/{raceId} {
+        allow read: if isDS(t) || isMember(t);
+        allow write: if isDS(t);
       }
 
       match /codes/{riderId} {

@@ -28,6 +28,7 @@ Demodata ligger kun i `teams/demo` og blandes aldrig med rigtige hold.
 - **Sæson:** tabel over kørte løb, udvikling over tid og "holdt planen vs. resultat".
 - **Læringer:** alle rytternes læringer samlet med søgning, filtre og holdmøde-visning. Rytteren ser "Mine læringer".
 - **Holdfarver:** DS vælger hold- og accentfarve; tekstfarve og for lyse farver justeres automatisk.
+- **GPX-rute:** DS uploader en GPX-fil under stamdata. Distance og højdemeter udfyldes, løbets profil bliver den rigtige, og ruten vises som miniature og på et kort (Leaflet + OpenStreetMap). Nøglesituationer og forslag vises som nåle; tryk på ruten for at tilføje (DS) eller foreslå (rytter) ved det sted. Ruten gemmes forenklet til ~1000 punkter i `teams/{t}/routes/{raceId}`.
 
 ## Gratis-version og godkendelse
 En ny DS kan have **5 ryttere i alt** (på tværs af sine hold). Herefter vises **Anmod om pris**, som gemmer en anmodning på `users/{uid}.priceRequest`.
@@ -45,6 +46,7 @@ teams/{teamId}/codes/{riderId}       personlig login-kode (kun DS)
 teams/{teamId}/members/{uid}         enheder logget ind som rytter
 teams/{teamId}/attendance/{raceId}   hvem kører: {riderId: true/false}
 teams/{teamId}/suggestions/{id}      rytternes forslag til nøglesituationer (+ like_<riderId>)
+teams/{teamId}/routes/{raceId}       GPX-rute: lat[], lon[], ele[], d[] (km), dist, gain, name
 users/{uid}                          sidst set / sidste login · role: "admin" = admin
 logs/{id}                            aktivitetslog (ts, who, role, action, target, teamName, detail)
 ```
