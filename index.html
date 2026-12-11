@@ -104,6 +104,7 @@ a{color:inherit}
 .rks{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .rks .km{font-family:var(--cond);font-weight:800;color:var(--red);font-size:18px;min-width:52px}
 .zbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:6px}
+.litem.ds{border-left:3px solid var(--ink,#15171c)}
 .rclose{position:absolute;top:-6px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;font-size:26px;line-height:1;text-decoration:none;font-weight:400}
 .rclose:hover{background:rgba(255,255,255,.22)}
 .rhead h1{font-family:var(--cond);font-weight:800;font-style:italic;text-transform:uppercase;font-size:38px;line-height:.95;margin:6px 0 8px}
@@ -1141,6 +1142,8 @@ Demo-rute (opdigtet) => Demo route (made up)
 Start => Start
 DNF => DNF
 ## demo
+Vi var for langt tilbage, da toget skulle samles – positionering før sidste omgang skal trænes. => We were too far back when the train had to form – positioning before the last lap needs training.
+Når vi kører samlet og modigt, er vi med i kampen om sejren – sådan vil vi køre alle hjemmeløb. => When we ride together and bravely, we're in the fight for the win – that's how we want to ride every home race.
 Sæsonens første nationale juniorløb – første test af formen efter vinteren. => The season's first national junior race – the first test of form after the winter.
 Kristi Himmelfart 2027 er 6. maj – tjek etapeplan i indbydelsen => Ascension Day 2027 is 6 May – check the stage plan in the invitation
 Etapeløb over Kristi Himmelfartsferien. Restitution, mad og søvn mellem etaperne er en del af taktikken. => Stage race over the Ascension holiday. Recovery, food and sleep between the stages are part of the tactics.
@@ -1472,7 +1475,7 @@ function logEdit(path, fields){
   const parts = path.split('/'); const col = parts[2], id = parts[3];
   const NAMES = {goal:'mål',focus:'fokus',refl1:'refleksion',refl2:'refleksion',refl3:'refleksion',scoreOwn:'scores',scoreTeam:'scores',scoreCoop:'scores',placement:'placering',checklist:'pakkeliste',
     planInitiative:'plan',planWait:'plan',planFinale:'plan',keySituations:'nøglesituationer',roles:'roller',freeRace:'frit løb',info:'info',name:'navn',date:'dato',endDate:'slutdato',
-    location:'sted',distance:'distance',profile:'profil',bestPlace:'placering',gain:'højdemeter',colors:'farver',kind:'løbstype',notGoingReason:'afbud',startTime:'starttid',avgSpeed:'fart',teamResult:'holdresultat',followedPlan:'holdt planen',evalNotes:'opsamling',bib:'nummer',type:'type',season:'sæson'};
+    location:'sted',distance:'distance',profile:'profil',bestPlace:'placering',gain:'højdemeter',colors:'farver',kind:'løbstype',notGoingReason:'afbud',startTime:'starttid',dsLearn:'DS-læring',avgSpeed:'fart',teamResult:'holdresultat',followedPlan:'holdt planen',evalNotes:'opsamling',bib:'nummer',type:'type',season:'sæson'};
   const f = [...new Set(fields.filter(x=>!['updatedAt','raceId','riderId'].includes(x)).map(x=>NAMES[x]||x))].join(', ');
   if(!col) return logAct('Redigerede hold', {detail:f});
   if(col==='briefs') return logAct('Redigerede oplæg', {target:race(id)?.name||id, detail:f});
@@ -2492,6 +2495,7 @@ function vRiderRace(raceId, q){
     <div class="card"><div class="kicker" style="color:var(--red)">A · Holdets evaluering</div>
       <div class="stat" style="margin-top:10px"><div><b>${esc(b.bestPlace ? b.bestPlace+'.' : b.teamResult||'–')}</b><span>Holdets bedste</span></div><div><b>${esc(e.placement||'–')}</b><span>Min placering</span></div><div><b style="color:${fp==='Ja'?'var(--green)':fp==='Nej'?'var(--red)':'inherit'}">${esc(fp||'–')}</b><span>Holdt planen?</span></div></div>
       ${b.evalNotes?`<label class="lbl">Opsamling fra DS</label><div class="quote">${nl(b.evalNotes)}</div>`:''}
+      ${(b.dsLearn||[]).length?`<label class="lbl">${_('Læringer fra DS','Learnings from the DS')}</label>${b.dsLearn.map(l=>`<div class="quote small">${esc(l.text)}</div>`).join('')}`:''}
       <label class="lbl">Min placering</label><input type="text" inputmode="numeric" data-doc="${Dk}" data-f="placement" value="${esc(e.placement)}" placeholder="fx 14 eller DNF">
     </div>
     ${rideCard(r, rid)}
@@ -2633,7 +2637,13 @@ function dsEval(r){
   <div class="card"><div class="kicker" style="color:var(--red)">Rytternes vurdering</div><div style="margin-top:8px">${bar('Egen indsats',a('scoreOwn'))}${bar('Holdets indsats',a('scoreTeam'))}${bar('Samarbejde',a('scoreCoop'))}</div>
     <p class="hint" style="margin:6px 0 0">Gennemsnit af ${es.filter(e=>e.scoreOwn).length} ryttere.</p></div>
   ${plc.length?`<div class="card"><div class="kicker" style="color:var(--red)">Placeringer</div>${plc.map(y=>`<div class="row small" style="padding:5px 0"><b style="font-family:var(--cond);font-size:20px;width:44px">${esc(y.p)}</b><span>#${esc(y.x.bib)} ${esc(y.x.name)}</span></div>`).join('')}</div>`:''}
-  <div class="card"><div class="kicker" style="color:var(--red)">Holdets læringer</div>${learn.length?learn.map(y=>`<div class="quote small"><b>${esc(y.x.name.split(' ')[0])}:</b> ${esc(y.t)}</div>`).join(''):'<p class="empty">Ingen læringer delt endnu.</p>'}</div>`;
+  <div class="card"><div class="kicker" style="color:var(--red)">Holdets læringer</div>
+    <label class="lbl">${_('DS-læringer','DS learnings')}</label>
+    ${(b.dsLearn||[]).map(l=>`<div class="row" style="gap:8px;align-items:flex-start"><div class="quote small grow" style="margin:4px 0"><span class="tag dark" style="padding:1px 8px;font-size:11px">DS</span> ${esc(l.text)}</div><button class="x" data-act="dslearndel" data-id="${r.id}" data-v="${esc(l.id)}" aria-label="Fjern">×</button></div>`).join('')}
+    <div class="row" style="gap:8px;margin-top:6px"><input type="text" class="grow" id="dl_${r.id}" placeholder="${_('fx Vi skal være forrest før sidevinden – ikke i den','e.g. We must be at the front before the crosswind – not in it')}"><button class="btn sm" data-act="dslearnadd" data-id="${r.id}">+ ${_('Tilføj','Add')}</button></div>
+    <p class="hint" style="margin-top:6px">${_('Din egen læring fra bilen. Den kommer med under Læringer og på holdmødet – og rytterne kan se den under Efter løbet.','Your own learning from the car. It is included under Learnings and at the team meeting – and the riders can see it under After the race.')}</p>
+    <label class="lbl">${_('Rytternes læringer','The riders\' learnings')}</label>
+    ${learn.length?learn.map(y=>`<div class="quote small"><b>${esc(y.x.name.split(' ')[0])}:</b> ${esc(y.t)}</div>`).join(''):'<p class="empty">Ingen læringer delt endnu.</p>'}</div>`;
 }
 
 function vDsRace(raceId,q){
@@ -2702,9 +2712,11 @@ function seasonView(){
     ${groups.map(g=>`<div class="hbar" style="grid-template-columns:86px 1fr 70px"><span><i class="pdot" style="background:${PLANC[g.k]}"></i>${g.k}</span><div class="t"><i style="width:${(g.coop||0)*10}%;background:${PLANC[g.k]}"></i></div><b style="font-size:15px">${g.coop!=null?g.coop.toFixed(1):'–'}</b></div>`).join('')}
     <p class="hint" style="margin:4px 0 0">Gns. samarbejde (rytternes score 1–10).</p></div>`;
 }
+const DS_WHO = {id:'ds', name:'DS', bib:'DS'};
 function learnItems(){
   const out = [];
-  S.races.filter(isPast).slice().reverse().forEach(r=>S.riders.forEach(x=>{ const t = entry(r.id,x.id).refl3; if(t) out.push({r, x, t}) }));
+  S.races.filter(isPast).slice().reverse().forEach(r=>{ (brief(r.id).dsLearn||[]).forEach(l=>{ if(l.text) out.push({r, x:DS_WHO, t:l.text, ds:true}) });
+    S.riders.forEach(x=>{ const t = entry(r.id,x.id).refl3; if(t) out.push({r, x, t}) }) });
   return out;
 }
 function learnFiltered(){
@@ -2713,14 +2725,14 @@ function learnFiltered(){
 }
 function learnView(){
   const all = learnItems(); const list = learnFiltered();
-  if(!all.length) return '<div class="card small muted" style="margin-top:12px">Når rytterne har skrevet deres vigtigste læring efter et løb, samles de her.</div>';
+  if(!all.length) return `<div class="card small muted" style="margin-top:12px">${_('Når rytterne har skrevet deres vigtigste læring efter et løb, samles de her – sammen med dine egne DS-læringer fra Evaluering.','When the riders have written their most important learning after a race, they are collected here – together with your own DS learnings from Evaluation.')}</div>`;
   const races = [...new Map(all.map(it=>[it.r.id,it.r])).values()];
   const groups = []; list.forEach(it=>{ let g = groups.find(x=>x.r.id===it.r.id); if(!g) groups.push(g={r:it.r, items:[]}); g.items.push(it) });
   return `<div class="card"><div class="row" style="gap:8px"><div class="grow"><b>${list.length} læringer</b><div class="small muted">Kun du som DS kan se dem samlet.</div></div><button class="btn red sm" data-act="meeting" ${list.length?'':'disabled'}>▶ Holdmøde</button></div>
     <input type="text" id="lq" style="margin-top:10px" placeholder="Søg i læringer…" value="${esc(ui.lq||'')}">
-    <div class="row" style="gap:8px;margin-top:8px"><select class="grow" data-act-change="lr"><option value="">Alle ryttere</option>${S.riders.map(x=>`<option value="${x.id}" ${ui.lr===x.id?'selected':''}>#${esc(x.bib)} ${esc(x.name)}</option>`).join('')}</select>
+    <div class="row" style="gap:8px;margin-top:8px"><select class="grow" data-act-change="lr"><option value="">Alle ryttere</option><option value="ds" ${ui.lr==='ds'?'selected':''}>${_('DS-læringer','DS learnings')}</option>${S.riders.map(x=>`<option value="${x.id}" ${ui.lr===x.id?'selected':''}>#${esc(x.bib)} ${esc(x.name)}</option>`).join('')}</select>
     <select class="grow" data-act-change="lrace"><option value="">Alle løb</option>${races.map(r=>`<option value="${r.id}" ${ui.lrace===r.id?'selected':''}>${esc(r.name)} ${r.date.slice(0,4)}</option>`).join('')}</select></div></div>
-  ${groups.map(g=>`<div class="lgroup"><h4>${esc(g.r.name)} <span class="muted small">· ${fmt(g.r.date,{day:'numeric',month:'short',year:'numeric'})}</span></h4>${g.items.map(it=>`<div class="litem"><div>“${esc(it.t)}”</div><div class="who2">#${esc(it.x.bib)} ${esc(it.x.name)}</div></div>`).join('')}</div>`).join('') || '<p class="empty">Ingen læringer matcher filteret.</p>'}`;
+  ${groups.map(g=>`<div class="lgroup"><h4>${esc(g.r.name)} <span class="muted small">· ${fmt(g.r.date,{day:'numeric',month:'short',year:'numeric'})}</span></h4>${g.items.map(it=>`<div class="litem ${it.ds?'ds':''}"><div>“${esc(it.t)}”</div><div class="who2">${it.ds?`<span class="tag dark" style="padding:1px 8px;font-size:11px">DS</span>`:`#${esc(it.x.bib)} ${esc(it.x.name)}`}</div></div>`).join('')}</div>`).join('') || '<p class="empty">Ingen læringer matcher filteret.</p>'}`;
 }
 function drawMeet(){
   let el = document.getElementById('meet');
@@ -2731,7 +2743,7 @@ function drawMeet(){
   const {list, i, names} = ui.meet; const it = list[i];
   el.innerHTML = `<div class="mbar"><i style="width:${(i+1)/list.length*100}%"></i></div>
     <div class="mtop"><span>${i+1} / ${list.length}</span><button data-act="meetnames">${names?'Skjul navne':'Vis navne'}</button><button data-act="meetclose" aria-label="Luk">✕</button></div>
-    <div class="mbody"><div class="mrace">${esc(it.r.name)} · ${fmt(it.r.date,{day:'numeric',month:'short',year:'numeric'})}</div><div class="mtext">“${esc(it.t)}”</div>${names?`<div class="mwho">— ${esc(it.x.name)}</div>`:''}</div>
+    <div class="mbody"><div class="mrace">${esc(it.r.name)} · ${fmt(it.r.date,{day:'numeric',month:'short',year:'numeric'})}</div><div class="mtext">“${esc(it.t)}”</div>${it.ds?`<div class="mwho">— DS</div>`:names?`<div class="mwho">— ${esc(it.x.name)}</div>`:''}</div>
     <div class="mnav"><button data-act="meetprev" aria-label="Forrige" ${i===0?'disabled style="opacity:.35"':''}>‹</button><button data-act="meetnext" aria-label="Næste" ${i===list.length-1?'disabled style="opacity:.35"':''}>›</button></div>`;
 }
 function meetStep(d){ if(!ui.meet) return; ui.meet.i = Math.max(0, Math.min(ui.meet.list.length-1, ui.meet.i+d)); drawMeet() }
@@ -2943,8 +2955,8 @@ function demoOps(){
   ].map(r=>({kind:'dk', ...r}));
   const briefs = {
     'dm-tt-2026':{goal:'Alle kører deres egen bedste tid – og Charlie går efter top 10.',freeRace:true,keySituations:[{km:'2',type:'Teknisk sving',text:'90-graders sving ud af byen – brems før, ikke i svinget'},{km:'12',type:'Sidevind',text:'Åben strækning med sidevind – lav position, hold watt'},{km:'',type:'Finale',text:'Sidste 2 km let op – gem 5% til her'}],planInitiative:'Start kontrolleret – første 3 min under tærskel.',planWait:'',planFinale:'Tøm tanken fra 2 km-skiltet.',teamResult:'9. plads',bestPlace:9,followedPlan:'Ja',evalNotes:'Flot disciplineret pacing. Charlie tæt på top 10-målet. Flere åbnede for hårdt de første 2 km – det arbejder vi med på bane.'},
-    'dm-rr-2026':{goal:'Én i top 15 og aktiv i løbet – vi skal ses i udbruddene.',roles:[{riderId:'r-hjalte',task:'Gå med i udbrud',note:'første 40 km'},{riderId:'r-christian',task:'Lead-out',note:'for Jens Christian'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før hver gentagelse af bakken'},{riderId:'r-jens',task:'Køre finale'}],keySituations:[{km:'',type:'Bakke',text:'Bakken på omgangen – placér dig i top 20 inden foden'},{km:'',type:'Smal vej',text:'Indsnævring efter rundkørslen – feltet strækkes'},{km:'',type:'Fødezone',text:'Efter målstregen – vær klar med musette'},{km:'',type:'Finale',text:'Sidste omgang: toget samles inden 3 km'}],planInitiative:'Hjalte går med i alle tidlige udbrudsforsøg indtil vi er repræsenteret.',planWait:'Ingen jagt på udbrud før sidste 3 omgange – lad de store hold arbejde.',planFinale:'Christian trækker Jens Christian op til 400 m. Mathias er plan B hvis det bliver hårdt.',teamResult:'12. plads',bestPlace:12,followedPlan:'Delvist',evalNotes:'Hjalte var med i udbruddet i 35 km – præcis som planlagt. Vi mistede positionen før sidste gang op ad bakken, så leadout’et blev aldrig samlet. Positionering er næste sæsons fokus.'},
-    'odder-2026':{goal:'Vind vores hjemmeløb – kør offensivt fra start.',roles:[{riderId:'r-mads',task:'Køre finale',note:'angreb på sidste stigning'},{riderId:'r-mathias',task:'Køre finale',note:'plan B ved spurt'},{riderId:'r-nikolaj',task:'Dække udbrud'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'6',type:'Bakke',text:'Stigningen ud af byen – her deles feltet'},{km:'48',type:'Sidevind',text:'Kystvejen – vind fra vest'},{km:'96',type:'Finale',text:'Sidste stigning 2 km fra mål'}],planInitiative:'Hårdt tempo fra start på stigningen – vi gør løbet svært.',planWait:'Nikolaj dækker – vi lukker ikke selv huller til små udbrud.',planFinale:'Mads angriber på sidste stigning, Mathias sidder på hjul og spurter hvis det samles.',teamResult:'2. plads',bestPlace:2,followedPlan:'Ja',evalNotes:'Mads’ angreb sad lige i skabet – slået i spurten af en på hjul. Holdet kørte samlet og modigt. Stolt af den indsats på hjemmebane!'},
+    'dm-rr-2026':{dsLearn:[{id:'d1',text:'Vi var for langt tilbage, da toget skulle samles – positionering før sidste omgang skal trænes.',ts:0,by:'DS'}],goal:'Én i top 15 og aktiv i løbet – vi skal ses i udbruddene.',roles:[{riderId:'r-hjalte',task:'Gå med i udbrud',note:'første 40 km'},{riderId:'r-christian',task:'Lead-out',note:'for Jens Christian'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før hver gentagelse af bakken'},{riderId:'r-jens',task:'Køre finale'}],keySituations:[{km:'',type:'Bakke',text:'Bakken på omgangen – placér dig i top 20 inden foden'},{km:'',type:'Smal vej',text:'Indsnævring efter rundkørslen – feltet strækkes'},{km:'',type:'Fødezone',text:'Efter målstregen – vær klar med musette'},{km:'',type:'Finale',text:'Sidste omgang: toget samles inden 3 km'}],planInitiative:'Hjalte går med i alle tidlige udbrudsforsøg indtil vi er repræsenteret.',planWait:'Ingen jagt på udbrud før sidste 3 omgange – lad de store hold arbejde.',planFinale:'Christian trækker Jens Christian op til 400 m. Mathias er plan B hvis det bliver hårdt.',teamResult:'12. plads',bestPlace:12,followedPlan:'Delvist',evalNotes:'Hjalte var med i udbruddet i 35 km – præcis som planlagt. Vi mistede positionen før sidste gang op ad bakken, så leadout’et blev aldrig samlet. Positionering er næste sæsons fokus.'},
+    'odder-2026':{dsLearn:[{id:'d2',text:'Når vi kører samlet og modigt, er vi med i kampen om sejren – sådan vil vi køre alle hjemmeløb.',ts:0,by:'DS'}],goal:'Vind vores hjemmeløb – kør offensivt fra start.',roles:[{riderId:'r-mads',task:'Køre finale',note:'angreb på sidste stigning'},{riderId:'r-mathias',task:'Køre finale',note:'plan B ved spurt'},{riderId:'r-nikolaj',task:'Dække udbrud'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'6',type:'Bakke',text:'Stigningen ud af byen – her deles feltet'},{km:'48',type:'Sidevind',text:'Kystvejen – vind fra vest'},{km:'96',type:'Finale',text:'Sidste stigning 2 km fra mål'}],planInitiative:'Hårdt tempo fra start på stigningen – vi gør løbet svært.',planWait:'Nikolaj dækker – vi lukker ikke selv huller til små udbrud.',planFinale:'Mads angriber på sidste stigning, Mathias sidder på hjul og spurter hvis det samles.',teamResult:'2. plads',bestPlace:2,followedPlan:'Ja',evalNotes:'Mads’ angreb sad lige i skabet – slået i spurten af en på hjul. Holdet kørte samlet og modigt. Stolt af den indsats på hjemmebane!'},
     'himmelfart-2026':{goal:'Top 10 i klassementet med én rytter – og vi lærer at restituere mellem etaperne.',roles:[{riderId:'r-mads',task:'Køre finale',note:'klassementsrytter'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'',type:'Bakke',text:'Etape 3 – bakkerne afgør klassementet'}],planInitiative:'Vi kører defensivt på etape 1–2 og angriber på etape 3.',planWait:'Ingen spildte kræfter i sprinterne.',planFinale:'Alle hjælper Mads på bakkeetapen.',teamResult:'4. plads på etape 3',bestPlace:4,followedPlan:'Ja',evalNotes:'Rigtig god holdindsats på bakkeetapen. Restitutionen mellem etaperne var bedre end sidste år.'},
     'bording-2026':{goal:'Én i top 10 – vi vil være aktive fra start.',freeRace:true,keySituations:[{km:'',type:'Sidevind',text:'Åbent stykke efter første runde'}],planInitiative:'Vi skal være med i første udbrud.',planWait:'',planFinale:'Den der føler sig stærkest kører finalen.',teamResult:'19. plads',bestPlace:19,followedPlan:'Nej',evalNotes:'Vi missede splittet i sidevinden og kørte hver for sig resten af løbet. Planen holdt ikke – positionering før sidevind skal trænes.'},
     'meldgaard-2027':{goal:'Sæsonstart: alle kører i front, vi lærer at kommunikere og Jens Christian får en spurtchance.',roles:[{riderId:'r-christian',task:'Lead-out',note:'Jens Christian på hjul fra 1 km'},{riderId:'r-hjalte',task:'Gå med i udbrud'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før sidevind'},{riderId:'r-nikolaj',task:'Dække udbrud'}],keySituations:[{km:'25',type:'Sidevind',text:'Åbent land – vær i top 20 før svinget mod vest'},{km:'60',type:'Fødezone',text:'Spis og drik – også selvom du ikke er sulten'},{km:'85',type:'Smal vej',text:'Ind mod finalen – positionér dig før'},{km:'98',type:'Finale',text:'Sidste sving 600 m før mål'}],planInitiative:'Vi er aktive i sidevinden ved km 25 – Holger og Nikolaj sørger for at vi er foran.',planWait:'Ingen jagt før km 80 – lad udbruddet gå hvis Hjalte er med.',planFinale:'Toget samles ved 3 km: Holger → Nikolaj → Christian → Jens Christian. Mathias fri rolle.'},
@@ -3136,7 +3148,8 @@ document.addEventListener('input', e=>{
 const val = id => (document.getElementById(id)?.value||'').trim();
 const lmsg = (html, cls='err') => { const m=document.getElementById('lmsg'); if(m) m.innerHTML = html ? `<div class="${cls}">${html}</div>` : '' };
 
-document.addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.target.id==='nname'||e.target.id==='nbib')){ e.preventDefault(); document.querySelector('[data-act=addrider]')?.click() } });
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id?.startsWith('dl_')){ e.preventDefault(); document.querySelector(`[data-act=dslearnadd][data-id="${e.target.id.slice(3)}"]`)?.click(); return }
+  if(e.key==='Enter' && (e.target.id==='nname'||e.target.id==='nbib')){ e.preventDefault(); document.querySelector('[data-act=addrider]')?.click() } });
 document.addEventListener('click', async e=>{
   const b = e.target.closest('[data-act]'); if(!b) return;
   const act=b.dataset.act, id=b.dataset.id, v=b.dataset.v;
@@ -3161,6 +3174,10 @@ document.addEventListener('click', async e=>{
     case 'pastelink': { const t=val('jl'); const m=t.match(/#\/join\/[^\s]+/); if(!m){ lmsg('Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”.'); break } location.hash=m[0]; break }
     case 'lang': setLang(v); await render(false); break;
     case 'windrefresh': loadWind(id, true); break;
+    case 'dslearnadd': { const inp = document.getElementById('dl_'+id); const text = (inp?.value||'').trim(); if(!text){ toast(_('Skriv læringen først','Write the learning first')); break }
+      const o = docObj('briefs', id); const a = [...(o.dsLearn||[]), {id:rid(8), text, ts:Date.now(), by:user()?.email||'DS'}];
+      await saveNow('briefs', id, {dsLearn:a}); logAct('Tilføjede DS-læring', {target:race(id)?.name}); toast(_('✓ Læring gemt','✓ Learning saved')); render(false); break }
+    case 'dslearndel': { const o = docObj('briefs', id); await saveNow('briefs', id, {dsLearn:(o.dsLearn||[]).filter(l=>l.id!==v)}); render(false); break }
     case 'delride': { if(!await confirmBox(_('Slet din tur?','Delete your ride?'), _('Tallene fra din fil fjernes fra løbet. Du kan uploade igen bagefter.','The numbers from your file are removed from the race. You can upload again afterwards.'), _('Slet','Delete'))) break;
       const [ra, ri] = id.split('__'); await saveNow('entries', id, {ride:null}); logAct('Slettede sin tur', {target:race(ra)?.name}); toast(_('Turen er slettet','The ride has been deleted')); render(false); break }
     case 'rideshow': { const rr = race(id), x = rider(v), ride = entry(id, v).ride; if(!ride) break;
