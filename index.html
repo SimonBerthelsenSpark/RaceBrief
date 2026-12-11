@@ -87,6 +87,8 @@ a{color:inherit}
 
 /* Race header */
 .rhead{background:var(--asphalt);color:#fff;padding:18px 0 0;position:relative}
+.rclose{position:absolute;top:-6px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;font-size:26px;line-height:1;text-decoration:none;font-weight:400}
+.rclose:hover{background:rgba(255,255,255,.22)}
 .rhead h1{font-family:var(--cond);font-weight:800;font-style:italic;text-transform:uppercase;font-size:38px;line-height:.95;margin:6px 0 8px}
 .rhead .meta{color:#b9bdc8;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 14px}
 .rhead .elev{display:block;width:100%;height:76px;margin-top:12px}
@@ -2099,11 +2101,12 @@ function vRiderHome(){
 }
 
 function raceHead(r, backHref, backLabel){
-  return `<section class="rhead"><div class="wrap">
+  return `<section class="rhead"><div class="wrap" style="position:relative">
+    <a class="rclose" href="${backHref}" aria-label="Luk" title="Luk">×</a>
     <a class="back" href="${backHref}">‹ ${backLabel}</a>
     <div class="row" style="margin-top:10px">${countdown(r)}${r.home?'<span class="tag red">Hjemmeløb</span>':''}</div>
     <h1>${esc(r.name)}</h1>
-    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
+    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.startTime?`<span>🕙 ${_('kl. ','')}${esc(r.startTime)}</span>`:''}${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
     ${r.dateNote?`<div class="small" style="color:#ffd200;margin-top:6px">${esc(r.dateNote)}</div>`:''}
     ${elevSvg(r)}
     ${S.routes[r.id] ? `<div class="windhead" data-wind="${r.id}" data-wv="head"></div>` : ''}
@@ -2654,7 +2657,7 @@ function demoOps(){
   };
   const B = remap(briefs), P = remap(pool);
   const tp = 'teams/'+DEMO_TEAM; const ops = [{path:tp, data:{name:DEMO_NAME, season:'2027', demo:true}}];
-  const DR = demoRoute(); races.forEach(r=>{ if(r.id==='meldgaard-2027'){ r.distance='98'; r.gain=DR.gain } });
+  const DR = demoRoute(); races.forEach(r=>{ if(r.id==='meldgaard-2027'){ r.distance='98'; r.gain=DR.gain; r.startTime='10:30' } });
   riders.forEach(r=>ops.push({path:`${tp}/riders/${r.id}`,data:r}));
   races.forEach(r=>ops.push({path:`${tp}/races/${r.id}`,data:r}));
   Object.entries(B).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
