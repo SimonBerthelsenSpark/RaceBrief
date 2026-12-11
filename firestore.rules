@@ -17,6 +17,7 @@ rules_version = '2';
 //  teams/{teamId}/attendance/{raceId}   Hvem kører: {riderId: true/false} – hver rytter ændrer kun sin egen linje
 //  teams/{teamId}/suggestions/{id}      Rytternes forslag til nøglesituationer (+ 👍 som like_<riderId>)
 //  teams/{teamId}/routes/{raceId}       GPX-rute (forenklet til ~1000 punkter) – DS skriver, holdet læser
+//  teams/{teamId}/kudos/{race__fra}    Dagens rytter: ros fra en rytter (eller DS) til en holdkammerat
 //  logs/{id}                      Aktivitetslog – alle må skrive egne hændelser, kun admin læser
 
 service cloud.firestore {
@@ -105,7 +106,7 @@ service cloud.firestore {
       // Demo: alle må læse og skrive (legeplads – admin nulstiller den)
       // Admin: kan se, slette og gendanne (import) alt på alle hold
       match /{col}/{id} {
-        allow read, write: if (t == 'demo' && col in ['races', 'riders', 'briefs', 'entries', 'attendance', 'suggestions', 'routes']) || isAdmin();
+        allow read, write: if (t == 'demo' && col in ['races', 'riders', 'briefs', 'entries', 'attendance', 'suggestions', 'routes', 'kudos']) || isAdmin();
       }
 
       // Rigtige hold
@@ -143,6 +144,15 @@ service cloud.firestore {
       match /routes/{raceId} {
         allow read: if isDS(t) || isMember(t);
         allow write: if isDS(t);
+      }
+
+      // Dagens rytter: ros til en holdkammerat – kun modtageren, afsenderen og DS kan læse den
+      match /kudos/{id} {
+        allow read: if isDS(t) || (isMember(t) && (resource.data.to == myRider(t) || resource.data.from == myRider(t)));
+        allow create, update: if isDS(t) || (isMember(t) && request.resource.data.from == myRider(t)
+                                             && request.resource.data.to != myRider(t)
+                                             && id == request.resource.data.raceId + '__' + myRider(t));
+        allow delete: if isDS(t) || (isMember(t) && resource.data.from == myRider(t));
       }
 
       // Invitation af en ekstra DS

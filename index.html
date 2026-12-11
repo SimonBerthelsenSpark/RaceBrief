@@ -105,6 +105,8 @@ a{color:inherit}
 .rks .km{font-family:var(--cond);font-weight:800;color:var(--red);font-size:18px;min-width:52px}
 .zbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:6px}
 .litem.ds{border-left:3px solid var(--ink,#15171c)}
+.mkq{margin-top:24px;display:flex;flex-direction:column;gap:14px;font-size:22px;line-height:1.35;max-width:760px}
+.mkq span{color:#b9bdc8;font-size:17px}
 .rclose{position:absolute;top:-6px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;font-size:26px;line-height:1;text-decoration:none;font-weight:400}
 .rclose:hover{background:rgba(255,255,255,.22)}
 .rhead h1{font-family:var(--cond);font-weight:800;font-style:italic;text-transform:uppercase;font-size:38px;line-height:.95;margin:6px 0 8px}
@@ -1142,6 +1144,13 @@ Demo-rute (opdigtet) => Demo route (made up)
 Start => Start
 DNF => DNF
 ## demo
+Kørte hele finalen for holdet og satte Mads op til angrebet – stærkt! => Rode the whole finale for the team and set Mads up for the attack – strong!
+Var der hver gang, det gjaldt – og holdt os samlet på stigningen. => Was there every time it mattered – and kept us together on the climb.
+Hentede dunke til os alle i varmen uden at brokke sig én gang. => Fetched bottles for all of us in the heat without complaining once.
+Det usynlige arbejde i første halvdel gjorde, at vi kunne køre offensivt til sidst. => The invisible work in the first half meant we could race aggressively at the end.
+Gik med i udbruddet i 35 km og tog presset af os andre. => Went with the break for 35 km and took the pressure off the rest of us.
+Modigt løb – han var aktiv fra start til slut. => Brave race – he was active from start to finish.
+Perfekt lead-out, selvom det blev kaotisk. => Perfect lead-out, even though it got chaotic.
 Vi var for langt tilbage, da toget skulle samles – positionering før sidste omgang skal trænes. => We were too far back when the train had to form – positioning before the last lap needs training.
 Når vi kører samlet og modigt, er vi med i kampen om sejren – sådan vil vi køre alle hjemmeløb. => When we ride together and bravely, we're in the fight for the win – that's how we want to ride every home race.
 Sæsonens første nationale juniorløb – første test af formen efter vinteren. => The season's first national junior race – the first test of form after the winter.
@@ -1266,8 +1275,8 @@ const firebaseConfig = {
 };
 const DEMO_TEAM = 'demo';
 const DEMO_NAME = 'Team Kvickly Odder U19';
-const TEAM_COLS = ['races','riders','briefs','entries','codes','members','attendance','suggestions','routes','dsinvite','dsjoin'];
-const DEMO_COLS = ['races','riders','briefs','entries','attendance','suggestions','routes'];
+const TEAM_COLS = ['races','riders','briefs','entries','codes','members','attendance','suggestions','routes','dsinvite','dsjoin','kudos'];
+const DEMO_COLS = ['races','riders','briefs','entries','attendance','suggestions','routes','kudos'];
 
 /* ===================== Firebase ===================== */
 let fb = {}, db, auth, fbErr = '';
@@ -1391,7 +1400,7 @@ function setLang(l){
 
 /* ===================== State & context ===================== */
 let ctx = null; // {teamId, demo, role:'rider'|'ds', riderId}
-const S = { team:null, races:[], riders:[], briefs:{}, entries:{}, codes:{}, members:[], att:{}, sugg:[], routes:{} };
+const S = { team:null, races:[], riders:[], briefs:{}, entries:{}, codes:{}, members:[], att:{}, sugg:[], routes:{}, kudos:[] };
 const ui = { tab:{}, mapOpen:{}, mapFocus:{} };
 const tpath = (c=ctx) => `teams/${c.teamId}`;
 const ctxKey = c => c ? [c.teamId,c.role,c.riderId||''].join('|') : '';
@@ -1399,12 +1408,13 @@ async function useCtx(c, reload){
   const changed = ctxKey(c) !== ctxKey(ctx); ctx = c;
   if(!changed && !reload) return;
   const tp = tpath(c); const dsReal = c.role==='ds' && !c.demo;
-  const [team, races, riders, briefs, entries, codes, members, attendance, sugg, routes] = await Promise.all([
+  const [team, races, riders, briefs, entries, codes, members, attendance, sugg, routes, kudos] = await Promise.all([
     D.get(tp), D.list(tp+'/races'), D.list(tp+'/riders'), D.list(tp+'/briefs'),
     (c.role==='ds' || c.demo) ? D.list(tp+'/entries') : D.list(tp+'/entries', ['riderId','==',c.riderId]),
     dsReal ? D.list(tp+'/codes') : [], dsReal ? D.list(tp+'/members') : [],
-    D.list(tp+'/attendance').catch(()=>[]), D.list(tp+'/suggestions').catch(()=>[]), D.list(tp+'/routes').catch(()=>[])
+    D.list(tp+'/attendance').catch(()=>[]), D.list(tp+'/suggestions').catch(()=>[]), D.list(tp+'/routes').catch(()=>[]), loadKudos(c)
   ]);
+  S.kudos = kudos;
   S.routes = Object.fromEntries(routes.map(x=>[x.id, x]));
   S.att = Object.fromEntries(attendance.map(({id, ...rest})=>[id, rest]));
   S.sugg = sugg;
@@ -2141,6 +2151,46 @@ function demoRideStream(seed, distKm, ks, strong){
   return out;
 }
 
+/* ===================== Dagens rytter (ros til en holdkammerat) ===================== */
+// teams/{t}/kudos/{raceId__fra}: {raceId, from: riderId|'ds', to: riderId, text, ts}
+// Kun modtageren, afsenderen og DS kan læse den. Ingen topliste for rytterne.
+const kudosOf = raceId => S.kudos.filter(k=>k.raceId===raceId && k.text);
+const kudosName = id => id==='ds' ? 'DS' : (rider(id)?.name || '?');
+async function loadKudos(c){
+  const tp = tpath(c);
+  if(c.role==='ds' || c.demo) return D.list(tp+'/kudos').catch(()=>[]);
+  const [a, b] = await Promise.all([D.list(tp+'/kudos', ['to','==',c.riderId]).catch(()=>[]), D.list(tp+'/kudos', ['from','==',c.riderId]).catch(()=>[])]);
+  return [...new Map([...a, ...b].map(k=>[k.id, k])).values()];
+}
+function kudosPicker(r, from){
+  const id = `${r.id}__${from}`, mine = S.kudos.find(k=>k.id===id);
+  const p = parts(r); const pool = (p.yes.length ? p.yes : S.riders).filter(x=>x.id!==from);
+  if(!pool.length) return '';
+  return `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><select id="kt_${r.id}" class="grow" style="min-width:160px"><option value="">${_('Vælg holdkammerat…','Choose a teammate…')}</option>${pool.map(x=>`<option value="${x.id}" ${mine?.to===x.id?'selected':''}>#${esc(x.bib)} ${esc(x.name)}</option>`).join('')}</select></div>
+    <textarea id="kx_${r.id}" style="margin-top:8px;min-height:70px" placeholder="${_('Hvorfor? Fx “Lukkede hullet ved km 40, så vi kunne blive samlet”','Why? E.g. “Closed the gap at km 40 so we could stay together”')}">${esc(mine?.text||'')}</textarea>
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn red grow" data-act="kudossave" data-id="${r.id}" data-v="${from}">⭐ ${mine?_('Opdatér','Update'):_('Giv ros','Give praise')}</button>${mine?`<button class="btn ghost" data-act="kudosdel" data-id="${id}">${_('Fjern','Remove')}</button>`:''}</div>`;
+}
+function kudosRider(r, me){
+  const toMe = kudosOf(r.id).filter(k=>k.to===me);
+  return `<div class="card"><div class="kicker" style="color:var(--red)">⭐ ${_('Dagens rytter','Rider of the day')}</div>
+    <p class="small" style="margin:6px 0 0"><b>${_('Hvem gjorde det særligt godt i dag – og hvorfor?','Who did especially well today – and why?')}</b></p>
+    <p class="hint" style="margin-top:4px">${_('Frivilligt. Vælg én holdkammerat og skriv konkret, hvad han gjorde. Kun den, du roser, og DS kan se det.','Optional. Choose one teammate and write specifically what they did. Only the teammate you praise and the DS can see it.')}</p>
+    ${kudosPicker(r, me)}
+    ${toMe.length ? `<label class="lbl">${_('Ros til dig','Praise for you')} 🎉</label>${toMe.map(k=>`<div class="quote small">${esc(k.text)}<div class="muted" style="margin-top:4px">— ${esc(kudosName(k.from).split(' ')[0])}</div></div>`).join('')}` : ''}</div>`;
+}
+function kudosDS(r){
+  const ks = kudosOf(r.id); const p = parts(r); const pool = p.yes.length ? p.yes : S.riders;
+  const by = {}; ks.forEach(k=>{ (by[k.to] ||= []).push(k) });
+  const got = Object.keys(by).map(id=>({x:rider(id), list:by[id]})).filter(o=>o.x).sort((a,b)=>b.list.length-a.list.length);
+  const none = pool.filter(x=>!by[x.id]);
+  return `<div class="card"><div class="row"><div class="kicker grow" style="color:var(--red)">⭐ ${_('Dagens rytter','Rider of the day')}</div>${got.length?`<button class="btn red sm" data-act="kudosmeet" data-id="${r.id}">▶ ${_('Holdmøde','Team meeting')}</button>`:''}</div>
+    <p class="hint" style="margin-top:6px">${_('Rytterne kan efter løbet rose én holdkammerat. Kun modtageren og du kan se rosen – rytterne ser ingen optælling.','After the race, riders can praise one teammate. Only the recipient and you can see the praise – riders see no count.')}</p>
+    ${got.length ? got.map(o=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row" style="gap:8px"><div class="bib" style="width:40px;height:32px;font-size:18px">${esc(o.x.bib)}</div><b class="grow">${esc(o.x.name)}</b><span class="tag yellow">⭐ ${o.list.length}</span></div>
+      ${o.list.map(k=>`<div class="quote small" style="margin:6px 0 0">${esc(k.text)} <span class="muted">— ${esc(kudosName(k.from).split(' ')[0])}</span></div>`).join('')}</div>`).join('') : `<p class="empty">${_('Ingen ros endnu.','No praise yet.')}</p>`}
+    ${got.length && none.length ? `<p class="small muted" style="margin:10px 0 0">${_('Ikke nævnt i dag','Not mentioned today')}: ${none.map(x=>esc(x.name.split(' ')[0])).join(', ')} – ${_('måske en, du selv kan rose?','maybe someone you can praise yourself?')}</p>` : ''}
+    <label class="lbl">${_('Din egen ros som DS','Your own praise as DS')}</label>${kudosPicker(r, 'ds')}</div>`;
+}
+
 /* ===================== Layout ===================== */
 function topbar(){
   let pill = '';
@@ -2505,6 +2555,7 @@ function vRiderRace(raceId, q){
       <label class="lbl">Den vigtigste læring jeg tager med til næste løb</label><textarea data-doc="${Dk}" data-f="refl3" placeholder="Skriv her…">${esc(e.refl3)}</textarea>
       ${e.focus?`<p class="hint" style="margin-top:10px">💡 Dit fokus før løbet var: <i>“${esc(e.focus)}”</i> – lykkedes det?</p>`:''}
     </div>
+    ${going!=='no' ? kudosRider(r, rid) : ''}
     <div class="card"><div class="kicker" style="color:var(--red)">Hurtig vurdering</div>
       ${scoreRow('entries',eid,'scoreOwn','Min egen indsats',e.scoreOwn)}
       ${scoreRow('entries',eid,'scoreTeam','Holdets indsats',e.scoreTeam)}
@@ -2643,7 +2694,7 @@ function dsEval(r){
     <div class="row" style="gap:8px;margin-top:6px"><input type="text" class="grow" id="dl_${r.id}" placeholder="${_('fx Vi skal være forrest før sidevinden – ikke i den','e.g. We must be at the front before the crosswind – not in it')}"><button class="btn sm" data-act="dslearnadd" data-id="${r.id}">+ ${_('Tilføj','Add')}</button></div>
     <p class="hint" style="margin-top:6px">${_('Din egen læring fra bilen. Den kommer med under Læringer og på holdmødet – og rytterne kan se den under Efter løbet.','Your own learning from the car. It is included under Learnings and at the team meeting – and the riders can see it under After the race.')}</p>
     <label class="lbl">${_('Rytternes læringer','The riders\' learnings')}</label>
-    ${learn.length?learn.map(y=>`<div class="quote small"><b>${esc(y.x.name.split(' ')[0])}:</b> ${esc(y.t)}</div>`).join(''):'<p class="empty">Ingen læringer delt endnu.</p>'}</div>`;
+    ${learn.length?learn.map(y=>`<div class="quote small"><b>${esc(y.x.name.split(' ')[0])}:</b> ${esc(y.t)}</div>`).join(''):'<p class="empty">Ingen læringer delt endnu.</p>'}</div>${kudosDS(r)}`;
 }
 
 function vDsRace(raceId,q){
@@ -2744,7 +2795,7 @@ function drawMeet(){
   const {list, i, names} = ui.meet; const it = list[i];
   el.innerHTML = `<div class="mbar"><i style="width:${(i+1)/list.length*100}%"></i></div>
     <div class="mtop"><span>${i+1} / ${list.length}</span><button data-act="meetnames">${names?'Skjul navne':'Vis navne'}</button><button data-act="meetclose" aria-label="Luk">✕</button></div>
-    <div class="mbody"><div class="mrace">${esc(it.r.name)} · ${fmt(it.r.date,{day:'numeric',month:'short',year:'numeric'})}</div><div class="mtext">“${esc(it.t)}”</div>${it.ds?`<div class="mwho">— DS</div>`:names?`<div class="mwho">— ${esc(it.x.name)}</div>`:''}</div>
+    <div class="mbody">${it.kudos ? `<div class="mrace">⭐ ${_('Dagens rytter','Rider of the day')} · ${esc(it.r.name)}</div><div class="mtext">${esc(it.x.name)}</div><div class="mkq">${it.list.map(k=>`<div>“${esc(k.text)}”${names?` <span>— ${esc(kudosName(k.from).split(' ')[0])}</span>`:''}</div>`).join('')}</div>` : `<div class="mrace">${esc(it.r.name)} · ${fmt(it.r.date,{day:'numeric',month:'short',year:'numeric'})}</div><div class="mtext">“${esc(it.t)}”</div>${it.ds?`<div class="mwho">— DS</div>`:names?`<div class="mwho">— ${esc(it.x.name)}</div>`:''}`}</div>
     <div class="mnav"><button data-act="meetprev" aria-label="Forrige" ${i===0?'disabled style="opacity:.35"':''}>‹</button><button data-act="meetnext" aria-label="Næste" ${i===list.length-1?'disabled style="opacity:.35"':''}>›</button></div>`;
 }
 function meetStep(d){ if(!ui.meet) return; ui.meet.i = Math.max(0, Math.min(ui.meet.list.length-1, ui.meet.i+d)); drawMeet() }
@@ -2891,7 +2942,7 @@ async function exportAll(){
   return {format:'racebrief-export', version:1, exportedAt:new Date().toISOString(), exportedBy:user()?.email||null, project:firebaseConfig.projectId, counts, docs};
 }
 function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; document.body.appendChild(a); a.click(); a.remove() }
-const VALID_IMPORT = /^(teams\/[^/]+(\/(races|riders|briefs|entries|codes|members|attendance|suggestions|routes|dsinvite|dsjoin)\/[^/]+)?|users\/[^/]+|logs\/[^/]+)$/;
+const VALID_IMPORT = /^(teams\/[^/]+(\/(races|riders|briefs|entries|codes|members|attendance|suggestions|routes|dsinvite|dsjoin|kudos)\/[^/]+)?|users\/[^/]+|logs\/[^/]+)$/;
 
 function adminGroups(teams){
   const by = {}; teams.forEach(t=>{ const k=t.ownerEmail||'(ukendt DS)'; (by[k]=by[k]||[]).push(t) });
@@ -3002,6 +3053,11 @@ function demoOps(){
   attOps['ordrup-2027'] = {[slot(1).id]:true, [slot(2).id]:true};
   attOps['udland-2027'] = Object.fromEntries([slot(0),slot(1),slot(2),slot(4)].map(x=>[x.id,true]));
   Object.entries(attOps).forEach(([raceId,m])=>ops.push({path:`${tp}/attendance/${raceId}`, data:m}));
+  // Dagens rytter (ros mellem ryttere) på et par kørte løb
+  remap([['odder-2026',[[1,0,'Kørte hele finalen for holdet og satte Mads op til angrebet – stærkt!'],[2,0,'Var der hver gang, det gjaldt – og holdt os samlet på stigningen.'],[3,4,'Hentede dunke til os alle i varmen uden at brokke sig én gang.'],['ds',4,'Det usynlige arbejde i første halvdel gjorde, at vi kunne køre offensivt til sidst.']]],
+   ['dm-rr-2026',[[0,4,'Gik med i udbruddet i 35 km og tog presset af os andre.'],[3,4,'Modigt løb – han var aktiv fra start til slut.'],[1,2,'Perfekt lead-out, selvom det blev kaotisk.']]]]).forEach(([rc, list])=>list.forEach(([f,t,text])=>{
+    const from = f==='ds' ? 'ds' : slot(f).id, to = slot(t).id; if(from===to) return;
+    ops.push({path:`${tp}/kudos/${rc}__${from}`, data:{raceId:rc, from, to, text, ts:Date.now()-86400e3*3}, replace:true}) }));
   // demo-rute (opdigtet sløjfe) til Meldgaardløbet, så kort og profil kan prøves
   ops.push({path:`${tp}/routes/meldgaard-2027`, data:DR, replace:true});
   // forslag til nøglesituationer på Meldgaard
@@ -3175,6 +3231,15 @@ document.addEventListener('click', async e=>{
     case 'pastelink': { const t=val('jl'); const m=t.match(/#\/join\/[^\s]+/); if(!m){ lmsg('Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”.'); break } location.hash=m[0]; break }
     case 'lang': setLang(v); await render(false); break;
     case 'windrefresh': loadWind(id, true); break;
+    case 'kudossave': { const to = document.getElementById('kt_'+id)?.value, text = (document.getElementById('kx_'+id)?.value||'').trim();
+      if(!to){ toast(_('Vælg en holdkammerat','Choose a teammate')); break } if(!text){ toast(_('Skriv hvorfor','Write why')); break }
+      const k = {raceId:id, from:v, to, text, ts:Date.now()}, kid = `${id}__${v}`;
+      await D.batch([{path:`${tpath()}/kudos/${kid}`, data:k, replace:true}]); S.kudos = S.kudos.filter(x=>x.id!==kid).concat([{id:kid, ...k}]);
+      logAct('Gav ros (Dagens rytter)', {target:`${rider(to)?.name||to} · ${race(id)?.name||id}`}); toast(_('⭐ Tak – rosen er givet','⭐ Thanks – the praise has been given')); render(false); break }
+    case 'kudosdel': await D.del(`${tpath()}/kudos/${id}`); S.kudos = S.kudos.filter(x=>x.id!==id); toast(_('Rosen er fjernet','The praise has been removed')); render(false); break;
+    case 'kudosmeet': { const ks = kudosOf(id); const by = {}; ks.forEach(k=>{ (by[k.to] ||= []).push(k) });
+      const list = Object.keys(by).filter(x=>rider(x)).map(x=>({r:race(id), x:rider(x), list:by[x], kudos:true}));
+      if(!list.length) break; ui.meet = {list, i:0, names:true}; drawMeet(); break }
     case 'dslearnadd': { const inp = document.getElementById('dl_'+id); const text = (inp?.value||'').trim(); if(!text){ toast(_('Skriv læringen først','Write the learning first')); break }
       const o = docObj('briefs', id); const a = [...(o.dsLearn||[]), {id:rid(8), text, ts:Date.now(), by:user()?.email||'DS'}];
       await saveNow('briefs', id, {dsLearn:a}); logAct('Tilføjede DS-læring', {target:race(id)?.name}); toast(_('✓ Læring gemt','✓ Learning saved')); render(false); break }

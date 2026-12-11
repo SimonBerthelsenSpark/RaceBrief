@@ -83,6 +83,11 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 - DS ser holdet samlet under **Evaluering**: hvem var aktiv ved nøglesituationerne, og hvem havde mest tilbage i finalen.
 - Strava-forbindelse er fravalgt, fordi Stravas API-vilkår ikke tillader at vise en brugers data til andre (fx en DS).
 
+## Dagens rytter
+- Under **Efter løbet** kan rytteren rose én holdkammerat: "Hvem gjorde det særligt godt i dag – og hvorfor?". DS kan også give ros.
+- Gemmes i `teams/{hold}/kudos/{løb__fra}`. Kun modtageren, afsenderen og DS kan læse den (se `firestore.rules`). Rytterne ser ingen optælling.
+- DS ser rosen samlet under **Evaluering**, inkl. hvem der ikke blev nævnt, og kan vise den på holdmødet ("varm stol").
+
 ## Sprog (dansk / engelsk)
 - Vælg **DA | EN** i toppen af alle sider. Valget gemmes på enheden. Et link med `?lang=en` åbner appen på engelsk.
 - Appen er skrevet på dansk; på engelsk oversættes teksterne, når de vises. Ordbogen ligger i `<script type="text/plain" id="i18n-en">` i `index.html` (én linje pr. tekst: `dansk => engelsk`, `{}` = vilkårlig tekst, `{#}` = tal).
