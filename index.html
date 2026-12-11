@@ -278,9 +278,15 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dot{flex:none;width:8px;height:8px;border-radius:50%;background:#e0b400}.dot.on{background:var(--green)}
 .iconbtn{flex:none;display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px}
 .iconbtn.more{font-size:18px;line-height:1;padding:6px 10px;color:var(--muted)}
+.langsw{display:inline-flex;border:1px solid rgba(255,255,255,.28);border-radius:999px;overflow:hidden;flex:none}
+.langsw button{border:0;background:transparent;color:rgba(255,255,255,.7);font-weight:800;font-size:11px;letter-spacing:.04em;padding:5px 7px;cursor:pointer}
+.langsw button.on{background:#fff;color:#121418}
 .logoutbtn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--red);color:var(--onp);font-weight:700;font-size:13px;padding:8px 12px;white-space:nowrap}
 .rolepill{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:380px){.logo{font-size:19px}.logo svg{width:22px}}
+@media(max-width:430px){.top .wrap{gap:7px}.logo{font-size:20px}.logo svg{display:none}.langsw button{padding:5px 6px}.logoutbtn{padding:8px 10px}}
+.rolepill{flex:none}
+@media(max-width:370px){.top .wrap{gap:5px}.logo{font-size:17px}.logoutbtn{font-size:12px;padding:7px 9px}.rolepill{padding:6px 8px}}
 .frontbtns{display:grid;gap:12px;margin-top:-36px;position:relative;z-index:2}
 .bigbtn{display:flex;align-items:center;gap:16px;border:0;border-radius:20px;padding:20px 18px;text-align:left;text-decoration:none;box-shadow:var(--shadow);background:#fff;color:var(--ink)}
 .bigbtn .ico{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center}
@@ -309,6 +315,869 @@ ol.steps li{margin-bottom:6px}
 <div id="app"><div class="loading"><div class="wheel"></div>Ruller ud til start…</div></div>
 <div id="toast" class="toast"></div>
 
+<script type="text/plain" id="i18n-en">
+## ui
+Ruller ud til start… => Rolling out to the start…
+({}) slettes med alle løb, ryttere, oplæg, svar og logins. Kan ikke fortrydes. => ({}) will be deleted with all races, riders, briefs, answers and logins. Cannot be undone.
+{#}/{#} fokus => {}/{} focus
+oplæg => briefs
+{} Tilføj ryttere og send dem deres personlige link => {} Add riders and send them their personal link
+{} Opret holdets løb med => {} Create the team's races with
+‹ Holdets løb => ‹ Team races
+‹ Mine løb => ‹ My races
+{#} fra => {} out
+{#} melder fra => {} out
+{#} mangler => {} missing
+{} (kører ikke) => {} (not racing)
+Tidligere løb ({#}) => Past races ({})
+Kommende ({#}) => Upcoming ({})
+Du kørte ikke dette løb ({}). => You didn't ride this race ({}).
+Du kørte ikke dette løb. => You didn't ride this race.
+Kunne ikke gemme: => Could not save:
+Rytter => Rider
+Ryttere => Riders
+Mobil => Mobile
+Computer => Computer
+lige nu => just now
+for {} min siden => {} min ago
+for {} t siden => {} h ago
+for {} dage siden => {} days ago
+✓ Du sendte en anmodning {}. Vi vender tilbage hurtigst muligt. => ✓ You sent a request {}. We'll get back to you as soon as possible.
+Send igen => Send again
+Anmod om pris => Request a price
+fx Team Kvickly Odder U19 => e.g. Team Kvickly Odder U19
+fx 12 => e.g. 12
+Fx antal hold, sæsonstart… => E.g. number of teams, season start…
+Gratis-versionen => The free version
+Gratis-version: => Free version:
+Du har brugt dine {} gratis ryttere => You've used your {} free riders
+Med en gratis konto kan du have op til {} ryttere i alt. Vil du have hele holdet med, så send en anmodning – så vender vi tilbage med en pris og låser op for din konto. => With a free account you can have up to {} riders in total. Want the whole team on board? Send a request – we'll get back to you with a price and unlock your account.
+Klub / hold => Club / team
+Ca. antal ryttere => Approx. number of riders
+Telefon => Phone
+(valgfri) => (optional)
+Besked => Message
+Vi svarer på => We'll reply to
+Ikke nu => Not now
+Tak! Din anmodning er sendt 🚴 => Thanks! Your request has been sent 🚴
+Kørt => Done
+I dag! => Today!
+I morgen => Tomorrow
+Om {} dage => In {} days
+Forkert e-mail eller adgangskode. => Wrong email or password.
+Der findes ingen konto med den e-mail. => There is no account with that email.
+Der findes allerede en konto med den e-mail – log ind i stedet. => An account with that email already exists – log in instead.
+Adgangskoden skal være mindst 6 tegn. => The password must be at least 6 characters.
+E-mailen ser forkert ud. => The email looks wrong.
+For mange forsøg – vent lidt og prøv igen. => Too many attempts – wait a moment and try again.
+Login-metoden er ikke slået til i Firebase (se opsætning). => The login method is not enabled in Firebase (see setup).
+Anonymt login er ikke slået til i Firebase (se opsætning). => Anonymous login is not enabled in Firebase (see setup).
+Ingen adgang (Firestore-regler). => No access (Firestore rules).
+Kan ikke få forbindelse til Firestore. => Cannot connect to Firestore.
+Fladt => Flat
+Kuperet => Rolling
+Bakket => Hilly
+Enkeltstart => Time trial
+Etapeløb => Stage race
+Sidevind => Crosswind
+Smal vej => Narrow road
+Bakke => Climb
+Brosten/grus => Cobbles/gravel
+Teknisk sving => Technical corner
+Fødezone => Feed zone
+Finale => Finale
+Dække udbrud => Cover breakaways
+Hente dunke => Fetch bottles
+Køre finale => Ride the finale
+Lead-out => Lead-out
+Positionering før nøglepunkt => Positioning before key points
+Sidde på hjul for kaptajnen => Shelter the captain
+Gå med i udbrud => Join breakaways
+Kør frit / på chancen => Ride free / take your chance
+Sidde i top 20 før sidevind => Be in the top 20 before crosswinds
+Spise og drikke hver 20. min => Eat and drink every 20 min
+Holde hovedet koldt i finalen => Keep a cool head in the finale
+Turde gå med i et udbrud => Dare to join a breakaway
+Kommunikere mere i feltet => Communicate more in the bunch
+Køre en jævn enkeltstart – ikke åbne for hårdt => Ride an even time trial – don't start too hard
+Licens & startnummer => Licence & race number
+Transponder/chip monteret => Transponder/chip fitted
+Hjelm, sko & briller => Helmet, shoes & glasses
+Cykelcomputer => Bike computer
+Pulsmåler => Heart rate monitor
+Gear opladet => Gears charged
+Dunke fyldt (2+) => Bottles filled (2+)
+Energi: gel/barer i lommen => Energy: gels/bars in pocket
+Reservehjul afleveret i bil => Spare wheels in the team car
+Regntøj / vest efter vejret => Rain jacket / gilet for the weather
+Tilmeldt via løbets tilmelding => Registered via the race's entry system
+Syg => Ill
+Skadet => Injured
+Ikke udtaget => Not selected
+Andet => Other
+Rød / gul => Red / yellow
+Blå / gul => Blue / yellow
+Grøn / hvid => Green / white
+Orange / gul => Orange / yellow
+Lilla / gul => Purple / yellow
+Lyseblå / hvid => Light blue / white
+Forventet dato – tjek DCU’s løbskalender => Expected date – check the DCU race calendar
+Filen kunne ikke læses som GPX. => The file could not be read as GPX.
+Der er ingen rutepunkter i filen. => There are no route points in the file.
+Ruten er for kort til at blive læst ind. => The route is too short to import.
+Rutens forløb => Route
+Højdeprofil => Elevation profile
+↗ {} hm · max {} m => ↗ {} m · max {} m
+↗ {} hm => ↗ {} m
+Kortet kunne ikke hentes => The map could not be loaded
+Kortet kunne ikke indlæses – tjek internetforbindelsen. Højdeprofilen virker stadig. => The map could not be loaded – check your internet connection. The elevation profile still works.
+Mål => Finish
+Forslag · km {} => Suggestion · km {}
+Tryk tættere på ruten => Tap closer to the route
+Max 6 nøglesituationer – fjern en først => Max 6 key moments – remove one first
+Ny nøglesituation ved km {} => New key moment at km {}
+Den kommer direkte ind i holdets plan. => It goes straight into the team's plan.
+Tilføj til planen => Add to the plan
+✓ Tilføjet til planen => ✓ Added to the plan
+fx 42 => e.g. 42
+fx Kort, stejl stigning efter byskiltet => e.g. Short, steep climb after the town sign
+Type => Type
+Hvad sker der? => What happens?
+Annullér => Cancel
+Skriv hvad der sker => Write what happens
+Foreslå en nøglesituation => Suggest a key moment
+{} – dit forslag kan ses af holdet, og DS kan sætte det ind i planen. => {} – the team can see your suggestion, and the DS can add it to the plan.
+Send forslag => Send suggestion
+💡 Forslag sendt => 💡 Suggestion sent
+▲ Skjul kortet => ▲ Hide map
+🗺 Vis rute på kort => 🗺 Show route on map
+👆 Tryk på ruten for at tilføje en nøglesituation ved det sted. Tryk på en nål for at se nøglesituationen. => 👆 Tap the route to add a key moment at that spot. Tap a pin to see the key moment.
+👆 Tryk på ruten for at foreslå en nøglesituation ved det sted. Tryk på en nål for at se nøglesituationen. => 👆 Tap the route to suggest a key moment at that spot. Tap a pin to see the key moment.
+Tryk på en nål for at se nøglesituationen. => Tap a pin to see the key moment.
+Log ud => Log out
+▶ DEMO · {} – data deles med alle der tester => ▶ DEMO · {} – data is shared with everyone testing
+Gem-status => Save status
+Forside => Home
+RaceBrief · løbsforberedelse & evaluering => RaceBrief · race preparation & evaluation
+📘 Brugermanual (PDF) => 📘 User manual (PDF)
+↺ Skift rolle => ↺ Switch role
+⌂ Forside => ⌂ Home
+Demoen er tom => The demo is empty
+Der er ingen demodata lige nu – prøv igen senere. => There is no demo data right now – try again later.
+Til forsiden => To the home page
+Hjemmeløb => Home race
+✈ Udtagelse => ✈ Selection
+Sådan virker det => How it works
+1 · Før løbet => 1 · Before the race
+– DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten. => – the DS fills in the goal, tasks, key moments and plan. Each rider sets their own focus and checks the packing list.
+2 · Efter løbet => 2 · After the race
+– kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet. => – a short team debrief, and each rider reflects and gives scores. The DS sees all the learnings in one place.
+🔒 Privat => 🔒 Private
+– rytterne logger ind via deres personlige link og ser kun deres egne svar og holdets oplæg. => – riders log in via their personal link and only see their own answers and the team brief.
+📘 Hent brugermanualen (PDF) => 📘 Download the user manual (PDF)
+Klar til => Ready to
+start? => race?
+Vælg holdet du vil arbejde med. => Choose the team you want to work with.
+Opret dit første hold for at komme i gang. => Create your first team to get started.
+Sæson {} => Season {}
+Nyt hold => New team
+Opret hold => Create team
+Opret eller administrér dine hold => Create or manage your teams
+Hold, ryttere og løb => Teams, riders and races
+Hej => Hi
+Hej {} => Hi {}
+Klar til næste løb? Se holdets plan og sæt dit fokus. => Ready for the next race? See the team plan and set your focus.
+Mine løb => My races
+Løbsforberedelse & evaluering · U19 => Race preparation & evaluation · U19
+Fra holdmødet før start til refleksionen efter målstregen – samlet ét sted, lige i lommen. => From the team meeting before the start to the reflection after the finish line – all in one place, right in your pocket.
+Prøv demoen => Try the demo
+Test som rytter eller DS – uden login => Test as a rider or DS – no login
+Log ind => Log in
+DS: hold, ryttere og løb · Rytter: brug dit link => DS: teams, riders and races · Rider: use your link
+Demo · {} => Demo · {}
+Vælg => Choose
+rolle => your role
+Prøv appen fra begge sider. Du kan altid komme tilbage hertil og skifte. => Try the app from both sides. You can always come back here and switch.
+Se holdets plan, sæt dit fokus og reflektér efter løbet => See the team plan, set your focus and reflect after the race
+DS => DS
+Sportsdirektør – lav oplægget, fordel opgaver og saml evalueringen => Sports director – write the brief, assign tasks and collect the evaluation
+‹ Tilbage til forsiden => ‹ Back to the home page
+ds@klub.dk => ds@club.com
+Mindst 6 tegn => At least 6 characters
+E-mail => Email
+Adgangskode => Password
+Opret ny DS-konto => Create new DS account
+Glemt adgangskode? => Forgot password?
+Som rytter logger du ind med => As a rider you log in with
+dit personlige link => your personal link
+, som du har fået af din DS. Åbn linket på din telefon – så husker appen dig. => that you got from your DS. Open the link on your phone – then the app remembers you.
+Har du linket? Indsæt det her => Have the link? Paste it here
+Fortsæt => Continue
+Log => Log
+ind => in
+Jeg er DS => I'm a DS
+Jeg er rytter => I'm a rider
+‹ Forside => ‹ Home
+Logget ind som {} => Logged in as {}
+Mine => My
+hold => teams
+Du har ingen hold endnu – opret dit første herunder. => You have no teams yet – create your first one below.
+Opret nyt hold => Create new team
+Holdnavn => Team name
+Sæson => Season
++ Opret hold => + Create team
+Logget ind via personligt link => Logged in via personal link
+Logger ind… => Logging in…
+Rytter-login => Rider login
+Linket => The link
+virker ikke => doesn't work
+Vi kunne ikke logge dig ind med dette link. Det kan være nulstillet af din DS – bed om et nyt. => We couldn't log you in with this link. Your DS may have reset it – ask for a new one.
+Ingen => No
+adgang => access
+Denne enhed er ikke logget ind som rytter på holdet. Åbn dit personlige link fra din DS igen. => This device is not logged in as a rider on the team. Open your personal link from your DS again.
+Du er ikke DS på dette hold. Log ind med den konto, der oprettede holdet. => You are not a DS on this team. Log in with the account that created the team.
+‹ Skift rolle => ‹ Switch role
+Hvem er du? => Who are you?
+Vælg dit startnummer => Choose your race number
+Kørte ikke => Didn't race
+✓ Refleksion => ✓ Reflection
+Mangler refleksion => Reflection missing
+✕ Kører ikke => ✕ Not racing
+❓ Kører du? => ❓ Are you racing?
+✓ Kører => ✓ Racing
+✓ Fokus => ✓ Focus
+Fokus mangler => Focus missing
+❓ Kører du? Svar her › => ❓ Are you racing? Answer here ›
+✕ Du har meldt fra => ✕ You've opted out
+🎯 Din opgave: {} => 🎯 Your task: {}
+📋 Holdets plan er klar => 📋 The team plan is ready
+⏳ Holdets plan kommer => ⏳ The team plan is coming
+✓ Fokus sat => ✓ Focus set
+Sæt dit fokus › => Set your focus ›
+Næste løb => Next race
+Husk => Reminder
+{#} løb mangler din refleksion => Reflection missing for {} race(s)
+Se tidligere løb › => See past races ›
+Ingen kommende løb lige nu. => No upcoming races right now.
+Din DS har ikke lagt løb ind endnu. => Your DS hasn't added any races yet.
+Min sæson => My season
+Egen indsats (1–10) => Own effort (1–10)
+Ingen tidligere løb endnu. => No past races yet.
+Mine læringer => My learnings
+Kommende => Upcoming
+Tidligere løb => Past races
+📏 {} km => 📏 {} km
+Om løbet => About the race
+DS har ikke skrevet målet endnu. => The DS hasn't written the goal yet.
+Din opgave => Your task
+🎯 Din opgave => 🎯 Your task
+Ingen bundne opgaver => No fixed tasks
+– alle kører frit / på chancen. => – everyone rides free / takes their chance.
+Alle => Everyone
+(kører ikke) => (not racing)
+Ingen opgaver fordelt endnu. => No tasks assigned yet.
+Vis på kortet => Show on the map
+(forslag fra {}) => (suggested by {})
+Ikke udfyldt endnu. => Not filled in yet.
+Kender du ruten? Foreslå en nøglesituation – DS kan sætte den ind i planen. Giv 👍 til de andres forslag. => Know the route? Suggest a key moment – the DS can add it to the plan. Give 👍 to the others' suggestions.
+💡 Forslag fra holdet => 💡 Suggestions from the team
++ Foreslå => + Suggest
+⚡ Her tager vi initiativ => ⚡ Here we take the initiative
+✋ Her venter vi => ✋ Here we wait
+🏁 Sådan kører vi finalen => 🏁 How we ride the finale
+Planen kommer på holdmødet. => The plan comes at the team meeting.
+A · Holdets oplæg & taktik => A · Team brief & tactics
+Holdets mål i dag => Today's team goal
+Roller & bundne opgaver => Roles & fixed tasks
+Nøglesituationer på ruten => Key moments on the route
+Vores plan for løbet => Our plan for the race
+· {} mangler svar => · {} not answered
+Ingen har meldt sig til endnu. => Nobody has signed up yet.
+Hvem kører? => Who's racing?
+Du kørte ikke dette løb => You didn't ride this race
+Udtagelsesløb – svar ja, hvis du er udtaget. => Selection race – answer yes if you have been selected.
+Danske løb er åbne for alle – husk også at tilmelde dig via løbet. => Danish races are open to everyone – remember to also register via the race.
+Kører du {}? => Are you racing {}?
+✓ Jeg kører => ✓ I'm racing
+✓ Du er meldt til => ✓ You're signed up
+Du har meldt fra => You've opted out
+Grunden kan kun din DS se. => Only your DS can see the reason.
+Jeg kører dette løb => I'm racing this race
+Foreslået af {} => Suggested by {}
+Afvis => Reject
++ Til planen => + To the plan
+Slet mit forslag => Delete my suggestion
+I demoen kan alle se det. => In the demo everyone can see it.
+Dansk løb => Danish race
+Skriv dit personlige mål her… => Write your personal goal here…
+B · Mit eget fokus => B · My own focus
+{}Kun dig og din DS ser det. Ét konkret fokuspunkt slår fem gode intentioner. => {}Only you and your DS can see it. One concrete focus point beats five good intentions.
+Kun dig og din DS ser det. Ét konkret fokuspunkt slår fem gode intentioner. => Only you and your DS can see it. One concrete focus point beats five good intentions.
+I demoen kan alle se det. Kun dig og din DS ser det. Ét konkret fokuspunkt slår fem gode intentioner. => In the demo everyone can see it. Only you and your DS can see it. One concrete focus point beats five good intentions.
+Klar til start => Ready to race
+📅 Læg løbet i min kalender => 📅 Add the race to my calendar
+Ja => Yes
+Nej => No
+Delvist => Partly
+Opsamling fra DS => Debrief from the DS
+💡 Dit fokus før løbet var: => 💡 Your focus before the race was:
+– lykkedes det? => – did you succeed?
+Min egen indsats => My own effort
+Holdets indsats => Team effort
+Holdets samarbejde => Teamwork
+fx 14 eller DNF => e.g. 14 or DNF
+Skriv her… => Write here…
+A · Holdets evaluering => A · Team evaluation
+Holdets bedste => Team's best
+Min placering => My placing
+Holdt planen? => Followed the plan?
+B · Min egen refleksion => B · My own reflection
+Hvad lykkedes jeg bedst med i dag – for mig selv og for holdet? => What did I do best today – for myself and for the team?
+Hvilken beslutning eller situation ville jeg gribe anderledes an næste gang? => Which decision or situation would I handle differently next time?
+Den vigtigste læring jeg tager med til næste løb => The most important learning I take to the next race
+Hurtig vurdering => Quick rating
+Før løbet => Before the race
+Efter løbet => After the race
+Alt gemmes automatisk ✓ => Everything saves automatically ✓
+✓ Evalueret => ✓ Evaluated
+Mangler evaluering => Evaluation missing
+✓ Oplæg klar => ✓ Brief ready
+Oplæg mangler => Brief missing
+· {} fra => · {} out
+· {} mangler => · {} missing
+🚴 {} kører => 🚴 {} racing
+‹ Mine hold => ‹ My teams
+Sportsdirektør => Sports director
++ Tilføj ryttere => + Add riders
++ Nyt løb => + New race
+Kom i gang => Get started
+Sæt holdet op => Set up the team
+Tilføj ryttere og send dem deres personlige link => Add riders and send them their personal link
+Opret holdets løb med => Create the team's races with
+Holdindstillinger => Team settings
+👥 Ryttere => 👥 Riders
+Løb => Races
+Læringer => Learnings
+Sæsonoverblik => Season overview
+{#} løb => {} races
+Kørte løb => Races ridden
+DS · {} => DS · {}
+Rute => Route
+· uden højdedata => · no elevation data
+↻ Ny GPX => ↻ New GPX
+Fjern => Remove
+📍 Upload GPX-fil => 📍 Upload GPX file
+Eksportér ruten fra fx Strava, Garmin Connect eller RideWithGPS. Distance, højdemeter og profil udfyldes automatisk. => Export the route from e.g. Strava, Garmin Connect or RideWithGPS. Distance, elevation gain and profile are filled in automatically.
+🇩🇰 Dansk løb => 🇩🇰 Danish race
+✈ Udtagelsesløb => ✈ Selection race
+Åbent for alle – rytterne tilmelder sig selv via løbet og melder til her. => Open to everyone – riders register themselves via the race and sign up here.
+Kun udtagne ryttere – fortæl holdet hvem der er udtaget, så melder de sig til her. => Selected riders only – tell the team who has been selected, and they sign up here.
+⚠ {} har meldt fra – fordel opgaven om => ⚠ {} has opted out – reassign the task
+Note (valgfri) – fx 'til km 90' => Note (optional) – e.g. 'until km 90'
+Vælg rytter… => Choose rider…
++ Tilføj opgave => + Add task
+Beskrivelse => Description
+Max 6 – vælg de vigtigste. => Max 6 – choose the most important ones.
+💡 Forslag fra rytterne ({}) => 💡 Suggestions from the riders ({})
+Sæt de bedste ind i planen med ét tryk – eller afvis dem. => Add the best ones to the plan with one tap – or reject them.
+💡 Rytterne kan foreslå nøglesituationer – de dukker op her. => 💡 Riders can suggest key moments – they show up here.
+fx 112 => e.g. 112
+Skriv holdets fælles mål her… => Write the team's shared goal here…
+fx Vi angriber i sidevinden efter km 60… => e.g. We attack in the crosswind after km 60…
+fx Ingen jagt på tidlige udbrud før fødezonen… => e.g. No chasing early breaks before the feed zone…
+fx Toget samles 3 km fra mål… => e.g. The train forms 3 km from the finish…
+Praktisk: mødetid, parkering, fødezone… => Practical: meeting time, parking, feed zone…
+Stamdata => Race details
+Navn => Name
+Dato => Date
+Slutdato => End date
+(etape) => (stage race)
+Distance => Distance
+(km) => (km)
+Sted => Location
+(GPX-fil) => (GPX file)
+Profil => Profile
+Løbstype => Race type
+Ét overordnet mål, som alle kan huske når pulsen er 190. => One overall goal that everyone can remember when the heart rate is 190.
+Notér kun hvis nogen har en bunden opgave – ellers markér at alle kører frit. => Only note it if someone has a fixed task – otherwise mark that everyone rides free.
+🎲 Ingen – alle kører frit / på chancen => 🎲 None – everyone rides free / takes their chance
+Vind, smalle veje, bakker, finale – hvor bliver løbet afgjort? Med km-angivelse vises de på profilen. => Wind, narrow roads, climbs, finale – where will the race be decided? With a km mark they are shown on the profile.
+Vind, smalle veje, bakker, finale – hvor bliver løbet afgjort? Med km-angivelse vises de på profilen og kortet. => Wind, narrow roads, climbs, finale – where will the race be decided? With a km mark they are shown on the profile and the map.
+⚡ Hvornår tager vi initiativ? => ⚡ When do we take the initiative?
+✋ Hvornår venter vi? => ✋ When do we wait?
+🏁 Hvordan kører vi finalen? => 🏁 How do we ride the finale?
+(info til rytterne) => (info for the riders)
+👀 Se oplægget som rytter => 👀 See the brief as a rider
+✓ Tilmeldt via løbet => ✓ Registered via the race
+⚠ Ikke markeret som tilmeldt via løbet => ⚠ Not marked as registered via the race
+Ikke sat => Not set
+Lykkedes bedst: => Went best:
+Anderledes næste gang: => Differently next time:
+Læring: => Learning:
+Egen {#} => Own {}
+Hold {#} => Team {}
+Samarb. {#} => Teamw. {}
+Ingen refleksion endnu => No reflection yet
+Fokus: => Focus:
+📋 Kopiér påmindelse => 📋 Copy reminder
+Alle klar ✓ => All ready ✓
+{} af {} der kører har {} => {} of {} racing have {}
+sat fokus => set their focus
+reflekteret => reflected
+Kører ({}) => Racing ({})
+Ikke registreret => Not registered
+Mangler svar => No answer
+Ikke registreret ({}) => Not registered ({})
+Mangler svar ({}) => No answer ({})
+Svarede ikke => Didn't answer
+Har ikke meldt til eller fra => Hasn't signed up or opted out
+Sæt som kører => Mark as racing
+Sæt som kører ikke => Mark as not racing
+Ingen grund angivet => No reason given
+Kører ikke ({}) => Not racing ({})
+Ingen ryttere på holdet endnu. => No riders on the team yet.
+· {} melder fra · {} mangler svar => · {} out · {} not answered
+Egen indsats => Own effort
+Samarbejde => Teamwork
+Placeringer => Placings
+Ingen læringer delt endnu. => No learnings shared yet.
+fx 3 => e.g. 3
+fx 3. plads i spurten => e.g. 3rd in the sprint
+Hvad gik efter planen – og hvad gjorde ikke? => What went to plan – and what didn't?
+Holdets evaluering · kort opsamling => Team evaluation · short debrief
+Bedste placering => Best placing
+Resultat i tekst => Result in text
+Holdt vi os til planen? => Did we stick to the plan?
+Noter fra opsamlingen => Notes from the debrief
+Rytternes vurdering => The riders' ratings
+Gennemsnit af {#} ryttere. => Average of {} riders.
+Holdets læringer => Team learnings
+Holdets løb => Team races
+Oplæg => Brief
+Rytterne => Riders
+Evaluering => Evaluation
+Slet løb => Delete race
+Mindst 2 løb med data for at tegne en kurve. => At least 2 races with data are needed to draw a curve.
+· lavere er bedre => · lower is better
+Udvikling over sæsonen => Progress over the season
+Prikkens farve = holdt planen: => Dot colour = followed the plan:
+Sæsonoverblikket fyldes ud, når holdet har kørt og evalueret løb. => The season overview fills up once the team has ridden and evaluated races.
+For få evaluerede løb til at se en sammenhæng endnu – mindst 3. => Too few evaluated races to see a pattern yet – at least 3.
+Når planen blev holdt, var holdets bedste placering i snit => When the plan was followed, the team's best placing averaged
+nr. {} => no. {}
+– mod => – versus
+, når den blev holdt ikke. => , when it was not followed.
+, når den blev holdt delvist. => , when it was only partly followed.
+Der skal være løb både med og uden plan holdt for at sammenligne. => There must be races both with and without the plan followed to compare.
+Plac. => Place
+Plan => Plan
+Egen => Own
+Hold => Team
+Samarb. => Teamw.
+Kørte => Riders
+Alle kørte løb => All races ridden
+Tryk på en overskrift for at sortere. => Tap a heading to sort.
+Holdt vi planen – og hvad betød det? => Did we follow the plan – and what did it mean?
+Gns. bedste placering – længere bjælke = bedre resultat. => Avg. best placing – longer bar = better result.
+Gns. samarbejde (rytternes score 1–10). => Avg. teamwork (riders' score 1–10).
+Når rytterne har skrevet deres vigtigste læring efter et løb, samles de her. => When riders have written their most important learning after a race, they are collected here.
+Ingen læringer matcher filteret. => No learnings match the filter.
+Søg i læringer… => Search learnings…
+{#} læringer => {} learnings
+Kun du som DS kan se dem samlet. => Only you as DS can see them all together.
+▶ Holdmøde => ▶ Team meeting
+Holdmøde => Team meeting
+Alle ryttere => All riders
+Alle løb => All races
+Skjul navne => Hide names
+Vis navne => Show names
+Luk => Close
+Forrige => Previous
+Næste => Next
+✓ Du har anmodet om pris {} – vi vender tilbage. Når din konto er godkendt, kan du tilføje flere ryttere. => ✓ You requested a price {} – we'll get back to you. Once your account is approved, you can add more riders.
+Vil du have hele holdet med? Send en anmodning, så vender vi tilbage med en pris. => Want the whole team on board? Send a request and we'll get back to you with a price.
+Se / send anmodning igen => View / resend request
+{#} af {#} ryttere brugt => {} of {} riders used
+{#} af {#} => {} of {}
+ryttere brugt (på tværs af dine hold). => riders used (across your teams).
+Nr. => No.
+Navn på ny rytter => New rider's name
+Tilføj rytter => Add rider
++ Tilføj => + Add
+Logget ind => Logged in
+Ikke logget ind => Not logged in
+Kopiér personligt link => Copy personal link
+Redigér => Edit
+Redigér {} => Edit {}
+Link => Link
+Ingen ryttere endnu – tilføj den første ovenfor. => No riders yet – add the first one above.
+Kopiér hver rytters personlige link og send det privat. Linket logger rytteren ind på telefonen. => Copy each rider's personal link and send it privately. The link logs the rider in on their phone.
+{}/{} logget ind => {}/{} logged in
+Hovedfarven er meget lys – den gøres automatisk mørkere, så knapperne kan ses. => The main colour is very light – it is automatically darkened so the buttons are visible.
+🎨 Holdfarver => 🎨 Team colours
+Bruges på holdets sider for både DS og ryttere. Forsiden før login er altid RaceBrief. => Used on the team's pages for both DS and riders. The home page before login is always RaceBrief.
+Hovedfarve => Main colour
+Accent => Accent
+Om 12 dage => In 12 days
+Tekstfarven på knapper vælges automatisk, så den kan læses. => The text colour on buttons is chosen automatically so it stays readable.
+🗑️ Slet hold => 🗑️ Delete team
+Sletter holdet med alle løb, ryttere, oplæg og besvarelser. Kan ikke fortrydes. => Deletes the team with all races, riders, briefs and answers. Cannot be undone.
+Slet {} => Delete {}
+Admin => Admin
+Ikke => Not
+Fejl ved læsning af => Error reading
+Dokumentet => The document
+findes ikke. => does not exist.
+(feltet mangler – felter fundet: => (the field is missing – fields found:
+(skal være typen string) => (must be of type string)
+(skal være præcis => (must be exactly
+– uden ekstra mellemrum eller anførselstegn) => – without extra spaces or quotes)
+Du er logget ind som => You are logged in as
+, men kontoen er ikke admin. => , but the account is not an admin.
+Gør dig selv til admin: => Make yourself an admin:
+Firebase-konsollen → Firestore → => Firebase console → Firestore →
+Åbn dokumentet => Open the document
+Tilføj feltet => Add the field
+(string) => (string)
+Genindlæs denne side => Reload this page
+Eller bed en anden admin om at trykke “Gør til admin” ud for dig under Aktivitet. => Or ask another admin to tap “Make admin” next to you under Activity.
+Det læser appen lige nu: => What the app reads right now:
+Oversigt => Overview
+Aktivitet => Activity
+Eksport => Export
+{#} anmodning => {} request
+{#} anmodninger => {} requests
+· ca. {} ryttere => · approx. {} riders
+💬 Anmoder om pris => 💬 Requests a price
+Anmoder om pris => Requests a price
+Ingen anmodning endnu · sidst set {} => No request yet · last seen {}
+Godkend => Approve
+Brugere der venter på godkendelse => Users waiting for approval
+Ikke-godkendte DS'er kan have {} ryttere i alt. Godkend for at låse op. => Unapproved DSs can have {} riders in total. Approve to unlock.
+Ingen hold oprettet endnu. => No teams created yet.
+Demo-holdet => The demo team
+Adskilt fra rigtige hold · => Separate from real teams ·
+Åbn ▶ => Open ▶
+🚴 Generér demodata => 🚴 Generate demo data
+Rydder demoen og lægger frisk data ind: 5–10 tilfældige ryttere, sæson 2026 med evalueringer og sæson 2027. => Clears the demo and adds fresh data: 5–10 random riders, season 2026 with evaluations and season 2027.
+Slet demodata => Delete demo data
+Rigtige hold => Real teams
+{#} hold => {} teams
+Sletning fjerner holdet med alle løb, ryttere, oplæg, svar og rytter-logins. DS-kontoen selv slettes i Firebase → Authentication. => Deleting removes the team with all races, riders, briefs, answers and rider logins. The DS account itself is deleted in Firebase → Authentication.
+logget ud {} => logged out {}
+sidst set {} => last seen {}
+login {} => login {}
+Fjern godkendelse => Remove approval
+Godkend bruger => Approve user
+Fjern admin => Remove admin
+Gør til admin => Make admin
+Ingen brugere endnu. => No users yet.
+Vis alle {} => Show all {}
+Ingen aktivitet fundet. => No activity found.
+Vis flere => Show more
+Ikke mere at vise · {} hændelser hentet => Nothing more to show · {} events loaded
+Søg: navn, handling, hold… => Search: name, action, team…
+Brugere => Users
+{} online nu => {} online now
+Aktivitetslog => Activity log
+↻ Opdatér => ↻ Refresh
+⤓ Eksportér alt => ⤓ Export everything
+Hele databasen som én JSON-fil: alle hold (inkl. demo), løb, ryttere, oplæg, svar, login-koder, brugere og aktivitetslog. Filen kan importeres igen herunder. => The whole database as one JSON file: all teams (incl. demo), races, riders, briefs, answers, login codes, users and activity log. The file can be imported again below.
+⤓ Download JSON-backup => ⤓ Download JSON backup
+⤓ Aktivitetslog som CSV (Excel) => ⤓ Activity log as CSV (Excel)
+⤒ Importér backup => ⤒ Import backup
+Vælg en RaceBrief JSON-backup. Dokumenterne i filen gendannes præcis som de var – eksisterende dokumenter med samme sti overskrives, alt andet bliver liggende. => Choose a RaceBrief JSON backup. The documents in the file are restored exactly as they were – existing documents with the same path are overwritten, everything else is left as is.
+Importér => Import
+Mine hold => My teams
+(ukendt DS) => (unknown DS)
+· oprettet {} => · created {}
+Sæson {} · oprettet {} => Season {} · created {}
+Åbn => Open
+Slet => Delete
+Slet alt fra DS => Delete everything from DS
+Admin · {} => Admin · {}
+løb => races
+ryttere => riders
+svar => answers
+logins => logins
+{#} svar · {#} login => {} answers · {} logins
+Ingen ryttere. => No riders.
+{} · {} svar => {} · {} answers
+Ingen løb. => No races.
+🗑️ Slet hele holdet => 🗑️ Delete the whole team
+‹ Tilbage til admin => ‹ Back to admin
+Rouleur => Rouleur
+Sprinter => Sprinter
+Klatrer => Climber
+Udbrudsrytter => Breakaway rider
+Allrounder => All-rounder
+Puncheur => Puncheur
+Hjælperytter => Domestique
+Kopiér => Copy
+Markér teksten og kopiér den. => Select the text and copy it.
+Noget gik galt => Something went wrong
+Filen er for stor (max 25 MB). => The file is too large (max 25 MB).
+Læser ruten… => Reading the route…
+📍 Rute indlæst: {} km · ↗ {} hm => 📍 Route loaded: {} km · ↗ {} m
+Kunne ikke læse filen => Could not read the file
+Skriv e-mail og adgangskode. => Enter email and password.
+Skriv din e-mail i feltet ovenfor først. => Enter your email in the field above first.
+Vi har sendt et link til at nulstille koden – tjek også spam. => We've sent a link to reset the password – check your spam too.
+Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”. => That doesn't look like a RaceBrief link. It must contain “#/join/”.
+Log ud? => Log out?
+Du skal bruge dit personlige link fra din DS for at logge ind igen. => You'll need your personal link from your DS to log in again.
+Logget ud => Logged out
+Du er logget ud => You are logged out
+Giv holdet et navn => Give the team a name
+Hold oprettet 🚴 => Team created 🚴
+Slet hold? => Delete team?
+{} og alt holdets data slettes permanent. => {} and all the team's data will be deleted permanently.
+Slet hold => Delete team
+Holdet er slettet => The team has been deleted
+Skriv et navn => Enter a name
+{} tilføjet => {} added
+🔗 Link kopieret til udklipsholderen => 🔗 Link copied to the clipboard
+Logget ind på {} enhed. => Logged in on {} device.
+Logget ind på {} enheder. => Logged in on {} devices.
+Ikke logget ind endnu. => Not logged in yet.
+fx Sprinter, Rouleur => e.g. Sprinter, Rouleur
+Redigér rytter => Edit rider
+Gem => Save
+Nulstil adgang => Reset access
+Slet rytter => Delete rider
+Navn mangler => Name missing
+Gemt => Saved
+Nulstil adgang? => Reset access?
+{} logges ud på alle enheder og skal have et nyt link. => {} will be logged out on all devices and needs a new link.
+Nulstil => Reset
+Adgang nulstillet – send det nye link => Access reset – send the new link
+Slet rytter? => Delete rider?
+{} og rytterens besvarelser slettes. => {} and the rider's answers will be deleted.
+Rytter slettet => Rider deleted
+🚴 Klar til start – god fornøjelse! => 🚴 Ready to race – enjoy!
+Slå alle danske løb til? => Sign up for all Danish races?
+Vil du også melde dig til de {} andre kommende danske løb? Du kan altid melde fra til et enkelt løb bagefter. => Do you also want to sign up for the {} other upcoming Danish races? You can always opt out of a single race afterwards.
+Ja, slå alle til => Yes, sign up for all
+✓ Meldt til {#} løb => ✓ Signed up for {} races
+Vælg gerne en grund – kun DS ser den => Feel free to choose a reason – only the DS sees it
+{} kører => {} is racing
+{} kører ikke => {} is not racing
+Fjern ruten? => Remove the route?
+GPX-ruten fjernes fra løbet. Nøglesituationerne bliver liggende. => The GPX route is removed from the race. The key moments stay.
+Ruten er fjernet => The route has been removed
+Slet dit forslag? => Delete your suggestion?
+Forslaget fjernes for hele holdet. => The suggestion is removed for the whole team.
+✓ Sat ind i planen => ✓ Added to the plan
+Forslag afvist => Suggestion rejected
+Sådan ser rytterne det => This is how the riders see it
+Alle er klar ✓ => Everyone is ready ✓
+Påmindelse kopieret – sæt den ind i holdchatten => Reminder copied – paste it into the team chat
+fx Grand Prix Odder => e.g. Grand Prix Odder
+Nyt løb => New race
+– åbent, rytterne tilmelder sig selv => – open, riders register themselves
+Udtagelsesløb => Selection race
+– fx udlandet, kun udtagne => – e.g. abroad, selected riders only
+Opret => Create
+Navn og dato skal udfyldes => Name and date are required
+Slet løb? => Delete race?
+Løbet, oplægget og rytternes besvarelser slettes. => The race, the brief and the riders' answers will be deleted.
+Løb slettet => Race deleted
+Ruller… => Rolling…
+🚴 Demodata klar! => 🚴 Demo data ready!
+{} ({}) slettes med alle løb, ryttere, oplæg, svar og logins. Kan ikke fortrydes. => {} ({}) will be deleted with all races, riders, briefs, answers and logins. Cannot be undone.
+Slet alt fra DS? => Delete everything from DS?
+Alle {} hold fra => All {} teams from
+slettes med alt indhold. Kan ikke fortrydes. => will be deleted with all content. Cannot be undone.
+Selve login-kontoen fjerner du i Firebase → Authentication. => You remove the login account itself in Firebase → Authentication.
+Slet alt => Delete everything
+{#} hold slettet => {} teams deleted
+slettes med svar og logins. => will be deleted with answers and logins.
+slettes med oplæg og svar. => will be deleted with brief and answers.
+Gør til admin? => Make admin?
+Fjern admin? => Remove admin?
+får adgang til admin-siden: alle hold, log, sletning og eksport. => gets access to the admin page: all teams, log, deletion and export.
+mister adgangen til admin-siden. => loses access to the admin page.
+Brugeren er nu admin => The user is now an admin
+Admin-rollen er fjernet => The admin role has been removed
+Godkend bruger? => Approve user?
+Fjern godkendelse? => Remove approval?
+kan derefter oprette ubegrænset antal ryttere. => can then create an unlimited number of riders.
+går tilbage til gratis-versionen ({} ryttere). => goes back to the free version ({} riders).
+Bruger godkendt ✓ => User approved ✓
+Godkendelse fjernet => Approval removed
+Henter alt… => Fetching everything…
+Backup hentet – {#} dokumenter => Backup downloaded – {} documents
+{} hændelser eksporteret => {} events exported
+Vælg en fil først. => Choose a file first.
+Filen er ikke gyldig JSON. => The file is not valid JSON.
+Det er ikke en RaceBrief-backup. => That is not a RaceBrief backup.
+Ukendte stier i filen, fx => Unknown paths in the file, e.g.
+. Intet er importeret. => . Nothing has been imported.
+Importér backup? => Import backup?
+{} dokumenter fra {} ({} hold) gendannes. Dokumenter med samme sti overskrives. => {} documents from {} ({} teams) will be restored. Documents with the same path are overwritten.
+Importerer… => Importing…
+✓ {} dokumenter importeret. => ✓ {} documents imported.
+Slet demodata? => Delete demo data?
+Demo-holdets løb, ryttere, oplæg og svar slettes. Rigtige hold berøres ikke. => The demo team's races, riders, briefs and answers will be deleted. Real teams are not affected.
+Slet demo => Delete demo
+Demodata slettet => Demo data deleted
+Fejl: {} => Error: {}
+Kan ikke forbinde til RaceBrief => Cannot connect to RaceBrief
+Tjek din internetforbindelse og prøv igen. => Check your internet connection and try again.
+Prøv igen => Try again
+Redigerede hold => Edited team
+Redigerede oplæg => Edited brief
+Redigerede løb => Edited race
+Redigerede rytter => Edited rider
+Opdaterede sit svar => Updated own answer
+Opdaterede rytters svar => Updated rider's answer
+Anmodede om pris => Requested a price
+Meldte til løb => Signed up for race
+Meldte fra løb => Opted out of race
+Foreslog nøglesituation => Suggested key moment
+Uploadede GPX-rute => Uploaded GPX route
+Oprettede DS-konto => Created DS account
+Oprettede hold => Created team
+Slettede hold => Deleted team
+Tilføjede rytter => Added rider
+Kopierede personligt link => Copied personal link
+Nulstillede adgang => Reset access
+Slettede rytter => Deleted rider
+Meldte til alle danske løb => Signed up for all Danish races
+Fjernede GPX-rute => Removed GPX route
+Satte forslag ind i planen => Added suggestion to the plan
+Oprettede løb => Created race
+Slettede løb => Deleted race
+Genererede demodata => Generated demo data
+Slettede hold (admin) => Deleted team (admin)
+Slettede alt fra DS (admin) => Deleted everything from DS (admin)
+Slettede rytter (admin) => Deleted rider (admin)
+Slettede løb (admin) => Deleted race (admin)
+Gjorde bruger til admin => Made user admin
+Fjernede admin-rolle => Removed admin role
+Godkendte bruger => Approved user
+Fjernede godkendelse => Removed approval
+Eksporterede backup => Exported backup
+Importerede backup => Imported backup
+Slettede demodata => Deleted demo data
+Logget ind via link => Logged in via link
+Afmeldte => Opted out
+rytter => rider
+online => online
+Internationalt juniorløb (eksempel) => International junior race (example)
+Udlandet => Abroad
+Demo-rute (opdigtet) => Demo route (made up)
+Start => Start
+DNF => DNF
+## demo
+Sæsonens første nationale juniorløb – første test af formen efter vinteren. => The season's first national junior race – the first test of form after the winter.
+Kristi Himmelfart 2027 er 6. maj – tjek etapeplan i indbydelsen => Ascension Day 2027 is 6 May – check the stage plan in the invitation
+Etapeløb over Kristi Himmelfartsferien. Restitution, mad og søvn mellem etaperne er en del af taktikken. => Stage race over the Ascension holiday. Recovery, food and sleep between the stages are part of the tactics.
+DM 2027 afholdes i Aarhus – endelig dato følger => The 2027 Nationals are held in Aarhus – final date to follow
+Hjemmeløbet for Kvickly Odder. => The home race for Kvickly Odder.
+Etapeløb over Kristi Himmelfart – fire dage, fire etaper. => Stage race over Ascension Day – four days, four stages.
+DM 2026 i Herning. Opvarmning på rulle – vær ved rampen 10 min før starttid. => Nationals 2026 in Herning. Warm-up on rollers – be at the ramp 10 min before your start time.
+Linjeløbet kørte på rundstrækning i og omkring Herning – mange gentagelser af de samme nøglepunkter. => The road race was on a circuit in and around Herning – many repeats of the same key points.
+Hjemmeløbet! Vi kender hver eneste meter – og alle forventer at vi kører offensivt. => The home race! We know every metre – and everyone expects us to race aggressively.
+Hjemmeløbet – vi er værter, så husk også frivillig-tjansen dagen før. => The home race – we're hosting, so remember the volunteer duty the day before.
+Eksempel på et udtagelsesløb. DS fortæller holdet, hvem der er udtaget – de udtagne melder sig til her. => Example of a selection race. The DS tells the team who has been selected – the selected riders sign up here.
+Alle kører deres egen bedste tid – og Charlie går efter top 10. => Everyone rides their own best time – and Charlie goes for the top 10.
+90-graders sving ud af byen – brems før, ikke i svinget => 90-degree corner out of town – brake before, not in the corner
+Åben strækning med sidevind – lav position, hold watt => Open stretch with crosswind – low position, hold the watts
+Sidste 2 km let op – gem 5% til her => Last 2 km slightly uphill – save 5% for here
+Start kontrolleret – første 3 min under tærskel. => Start controlled – first 3 min below threshold.
+Tøm tanken fra 2 km-skiltet. => Empty the tank from the 2 km sign.
+9. plads => 9th place
+Flot disciplineret pacing. Charlie tæt på top 10-målet. Flere åbnede for hårdt de første 2 km – det arbejder vi med på bane. => Nicely disciplined pacing. Charlie close to the top 10 goal. Several started too hard in the first 2 km – we'll work on that on the track.
+Én i top 15 og aktiv i løbet – vi skal ses i udbruddene. => One in the top 15 and active in the race – we must be seen in the breaks.
+første 40 km => first 40 km
+for Jens Christian => for Jens Christian
+før hver gentagelse af bakken => before each repeat of the climb
+Bakken på omgangen – placér dig i top 20 inden foden => The climb on the lap – be in the top 20 before the foot
+Indsnævring efter rundkørslen – feltet strækkes => Road narrows after the roundabout – the bunch strings out
+Efter målstregen – vær klar med musette => After the finish line – be ready with the musette
+Sidste omgang: toget samles inden 3 km => Last lap: the train forms before 3 km to go
+Hjalte går med i alle tidlige udbrudsforsøg indtil vi er repræsenteret. => Hjalte joins every early breakaway attempt until we're represented.
+Ingen jagt på udbrud før sidste 3 omgange – lad de store hold arbejde. => No chasing breaks before the last 3 laps – let the big teams work.
+Christian trækker Jens Christian op til 400 m. Mathias er plan B hvis det bliver hårdt. => Christian leads Jens Christian out to 400 m. Mathias is plan B if it gets hard.
+12. plads => 12th place
+Hjalte var med i udbruddet i 35 km – præcis som planlagt. Vi mistede positionen før sidste gang op ad bakken, så leadout’et blev aldrig samlet. Positionering er næste sæsons fokus. => Hjalte was in the break for 35 km – exactly as planned. We lost position before the last time up the climb, so the lead-out never came together. Positioning is next season's focus.
+Vind vores hjemmeløb – kør offensivt fra start. => Win our home race – race aggressively from the start.
+angreb på sidste stigning => attack on the final climb
+plan B ved spurt => plan B in a sprint
+Stigningen ud af byen – her deles feltet => The climb out of town – the bunch splits here
+Kystvejen – vind fra vest => The coast road – wind from the west
+Sidste stigning 2 km fra mål => Final climb 2 km from the finish
+Hårdt tempo fra start på stigningen – vi gør løbet svært. => Hard pace from the start on the climb – we make the race hard.
+Nikolaj dækker – vi lukker ikke selv huller til små udbrud. => Nikolaj covers – we don't close gaps to small breaks ourselves.
+Mads angriber på sidste stigning, Mathias sidder på hjul og spurter hvis det samles. => Mads attacks on the final climb, Mathias sits on the wheels and sprints if it comes back together.
+2. plads => 2nd place
+Mads’ angreb sad lige i skabet – slået i spurten af en på hjul. Holdet kørte samlet og modigt. Stolt af den indsats på hjemmebane! => Mads' attack was spot on – beaten in the sprint by a wheel-sucker. The team rode together and bravely. Proud of that effort on home turf!
+Top 10 i klassementet med én rytter – og vi lærer at restituere mellem etaperne. => Top 10 on GC with one rider – and we learn to recover between the stages.
+Etape 3 – bakkerne afgør klassementet => Stage 3 – the climbs decide the GC
+Vi kører defensivt på etape 1–2 og angriber på etape 3. => We ride defensively on stages 1–2 and attack on stage 3.
+Ingen spildte kræfter i sprinterne. => No wasted energy in the sprints.
+Alle hjælper Mads på bakkeetapen. => Everyone helps Mads on the hilly stage.
+4. plads på etape 3 => 4th place on stage 3
+Rigtig god holdindsats på bakkeetapen. Restitutionen mellem etaperne var bedre end sidste år. => Really good team effort on the hilly stage. Recovery between the stages was better than last year.
+Én i top 10 – vi vil være aktive fra start. => One in the top 10 – we want to be active from the start.
+Åbent stykke efter første runde => Open stretch after the first lap
+Vi skal være med i første udbrud. => We must be in the first break.
+Den der føler sig stærkest kører finalen. => Whoever feels strongest rides the finale.
+19. plads => 19th place
+Vi missede splittet i sidevinden og kørte hver for sig resten af løbet. Planen holdt ikke – positionering før sidevind skal trænes. => We missed the split in the crosswind and rode separately for the rest of the race. The plan didn't hold – positioning before crosswinds needs training.
+Sæsonstart: alle kører i front, vi lærer at kommunikere og Jens Christian får en spurtchance. => Season opener: everyone rides at the front, we learn to communicate and Jens Christian gets a sprint chance.
+Jens Christian på hjul fra 1 km => Jens Christian on the wheel from 1 km
+før sidevind => before crosswinds
+Åbent land – vær i top 20 før svinget mod vest => Open country – be in the top 20 before the turn west
+Spis og drik – også selvom du ikke er sulten => Eat and drink – even if you're not hungry
+Ind mod finalen – positionér dig før => Into the finale – position yourself before
+Sidste sving 600 m før mål => Last corner 600 m before the finish
+Vi er aktive i sidevinden ved km 25 – Holger og Nikolaj sørger for at vi er foran. => We're active in the crosswind at km 25 – Holger and Nikolaj make sure we're at the front.
+Ingen jagt før km 80 – lad udbruddet gå hvis Hjalte er med. => No chasing before km 80 – let the break go if Hjalte is in it.
+Toget samles ved 3 km: Holger → Nikolaj → Christian → Jens Christian. Mathias fri rolle. => The train forms at 3 km: Holger → Nikolaj → Christian → Jens Christian. Mathias free role.
+Top 10 med mindst én rytter – og vi lærer ruten til næste år. => Top 10 with at least one rider – and we learn the route for next year.
+Sidde i top 20 før alle nøglepunkter => Be in the top 20 before all key points
+Spise hver 20. minut – også når det går stærkt => Eat every 20 minutes – even when it's fast
+Være rolig i feltet og spare kræfter til finalen => Stay calm in the bunch and save energy for the finale
+Kommunikere mere med Christian i finalen => Communicate more with Christian in the finale
+Holde jævnt tempo – ikke åbne for hårdt => Hold an even pace – don't start too hard
+Turde gå med når udbruddet går => Dare to go when the break goes
+Hjælpe holdet med dunke og vind tidligt i løbet => Help the team with bottles and wind early in the race
+Ramme mine watt-zoner på bakkerne => Hit my power zones on the climbs
+Jeg holdt positionen da det gik stærkest – og hjalp Christian op i finalen. => I held my position when it was fastest – and helped Christian up in the finale.
+Mit arbejde tidligt gav holdet ro – jeg var der da det gjaldt. => My early work gave the team calm – I was there when it mattered.
+Jeg turde gå med i udbruddet og holdt det kørende i lang tid. => I dared to join the break and kept it going for a long time.
+Jeg kørte en jævn tid og ramte mine zoner næsten hele vejen. => I rode an even time and hit my zones almost all the way.
+Jeg spiste og drak efter planen – havde energi til sidst. => I ate and drank to plan – had energy at the end.
+God kommunikation med holdkammeraterne i finalen. => Good communication with my teammates in the finale.
+Jeg mistede positionen før sidste sving – skulle have flyttet mig 2 km tidligere. => I lost position before the last corner – should have moved up 2 km earlier.
+Jeg brugte for mange kræfter på at lukke et hul, der ikke var vigtigt. => I spent too much energy closing a gap that didn't matter.
+Jeg åbnede for hårdt og betalte for det til sidst. => I started too hard and paid for it at the end.
+Jeg skulle have sagt fra højt i stedet for at følge et angreb alene. => I should have spoken up instead of following an attack alone.
+Jeg glemte at spise i den hektiske periode midt i løbet. => I forgot to eat during the hectic part in the middle of the race.
+Positionering vinder løb – vær foran FØR det bliver hårdt. => Positioning wins races – be at the front BEFORE it gets hard.
+Tro på planen også når det ser kaotisk ud. => Trust the plan even when it looks chaotic.
+Sig det højt i feltet – holdkammeraterne kan ikke læse tanker. => Say it out loud in the bunch – teammates can't read minds.
+Pacing: de første 3 minutter afgør de sidste 3. => Pacing: the first 3 minutes decide the last 3.
+Spise efter uret, ikke efter følelsen. => Eat by the clock, not by feel.
+Brug holdet – vi er stærkere samlet. => Use the team – we're stronger together.
+Kig ruten igennem aftenen før – så ved jeg hvor jeg skal være forrest. => Study the route the evening before – then I know where to be at the front.
+Når jeg er i tvivl, så sidder jeg på hjul og sparer. => When in doubt, I sit on the wheels and save energy.
+Første udbrud går ofte – vær klar fra start. => The first break often sticks – be ready from the start.
+Varm ordentligt op – især før enkeltstart. => Warm up properly – especially before a time trial.
+Tal med lead-out’en før finalen, ikke i den. => Talk to the lead-out before the finale, not during it.
+Et godt løb for holdet kan godt være et dårligt resultat for mig – og det er ok. => A good race for the team can be a bad result for me – and that's OK.
+Hold hovedet koldt når feltet bliver nervøst. => Keep a cool head when the bunch gets nervous.
+Sidevind: kør forrest før svinget, ikke efter. => Crosswind: ride at the front before the turn, not after.
+Kort, stejl stigning lige efter byskiltet – her plejer de store hold at angribe => Short, steep climb right after the town sign – this is where the big teams usually attack
+800 m grusvej – kom forrest inden svinget => 800 m of gravel – get to the front before the turn
+## ui
+{} km · ↗ {} hm => {} km · ↗ {} m
+{} km · ↗ {} hm · uden højdedata => {} km · ↗ {} m · no elevation data
+0 km · {} m => 0 km · {} m
+
+</script>
 <script type="module">
 /* ===================== Firebase config ===================== */
 const FB_VER = '11.0.2';
@@ -366,6 +1235,85 @@ const LS = {
 };
 const memberships = () => LS.get('memberships', []);
 const membership = tid => memberships().find(m=>m.teamId===tid);
+
+/* ===================== Sprog (dansk / engelsk) ===================== */
+// Appen er skrevet på dansk. På engelsk oversættes teksterne, når de lander i siden (ordbog nederst i filen).
+let LANG = (()=>{ const q = new URLSearchParams(location.search).get('lang'); if(q==='en'||q==='da'){ try{ localStorage.setItem('racebrief:lang', JSON.stringify(q)) }catch{} return q }
+  try{ return JSON.parse(localStorage.getItem('racebrief:lang')) || 'da' }catch{ return 'da' } })();
+const EN_ = () => LANG==='en';
+const _ = (da, en) => LANG==='en' ? en : da;
+const LOC = () => LANG==='en' ? 'en-GB' : 'da-DK';
+const I18N = { exact:{}, pats:[], demoExact:{}, demoPats:[] };
+const NAME_RE = /Jens Christian|Christian|Charlie|Holger|Mads|Hjalte|Nikolaj|Mathias|Lucas/g;
+function i18nLoad(txt){
+  let demo = false;
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  txt.split('\n').forEach(line=>{
+    if(line.startsWith('## ')){ demo = line.trim()==='## demo'; return }
+    const i = line.indexOf(' => '); if(i<0) return;
+    const da = line.slice(0,i).trim(), en = line.slice(i+4).trim();
+    const names = demo ? [...da.matchAll(NAME_RE)].map(m=>m[0]) : [];
+    if(!/\{#?\}/.test(da) && !names.length){ (demo ? I18N.demoExact : I18N.exact)[da] = en; return }
+    // mønster: {} = vilkårlig tekst, navne i demo-tekster = et fornavn
+    let src = '', k = 0, n = 0; const map = []; const parts = da.split(/(\{\}|\{#\}|Jens Christian|Christian|Charlie|Holger|Mads|Hjalte|Nikolaj|Mathias|Lucas)/);
+    parts.forEach(p=>{ if(p==='{}'){ src += '(.*?)'; map.push({ph:k++}) } else if(p==='{#}'){ src += '(\\d+(?:[.,]\\d+)?|–)'; map.push({ph:k++}) } else if(demo && /^(Jens Christian|Christian|Charlie|Holger|Mads|Hjalte|Nikolaj|Mathias|Lucas)$/.test(p)){ src += '([A-ZÆØÅ][a-zæøåé]+)'; map.push({name:p}) } else src += reEsc(p) });
+    (demo ? I18N.demoPats : I18N.pats).push({re:new RegExp('^'+src+'$'), en, map, lit:da.replace(/\{#?\}/g,'').length});
+  });
+  [I18N.pats, I18N.demoPats].forEach(a=>a.sort((x,y)=>y.lit-x.lit));
+}
+function trPat(k, list){
+  for(const p of list){ const m = k.match(p.re); if(!m) continue;
+    const ph = [], nm = {}; p.map.forEach((x,i)=>{ const v = m[i+1]; if(x.name!==undefined){ nm[x.name] ??= v } else ph.push(v) });
+    let j = 0;
+    let out = p.en.replace(/\{(\d?)\}/g, (_,d)=>{ const v = (d ? ph[+d-1] : ph[j++]) ?? ''; return trText(v.trim()) ?? v });
+    Object.keys(nm).sort((a,b)=>b.length-a.length).forEach(n=>{ out = out.split(n).join('\u0002'+Object.keys(nm).indexOf(n)+'\u0002') });
+    out = out.replace(/\u0002(\d+)\u0002/g, (_,i)=>nm[Object.keys(nm)[+i]]);
+    return out;
+  }
+  return null;
+}
+function trCore(k){
+  const demo = !!ctx?.demo;
+  return I18N.exact[k] ?? (demo ? I18N.demoExact[k] : undefined) ?? trPat(k, I18N.pats) ?? (demo ? trPat(k, I18N.demoPats) : null) ?? null;
+}
+function trText(k){
+  let v = trCore(k); if(v!=null) return v;
+  // tegn foran/bagefter (emoji, ·, +, “ ”, ▲) – oversæt kernen
+  const m = k.match(/^([^\p{L}\p{N}]*)([\s\S]*?)([^\p{L}\p{N}.!?)]*)$/u);
+  if(m && m[2] && m[2]!==k){ v = trCore(m[2]); if(v!=null) return m[1]+v+m[3] }
+  // sammensatte linjer: "Rouleur · 🎯 Lead-out", "Opgave – note"
+  for(const sep of [' · ',' – ']){ if(k.includes(sep)){ const a = k.split(sep), b = a.map(x=>x ? trText(x) ?? x : x); if(b.some((x,i)=>x!==a[i])) return b.join(sep) } }
+  return null;
+}
+function tr(s){
+  if(LANG!=='en' || s==null) return s;
+  const str = String(s); const k = str.replace(/\s+/g,' ').trim(); if(!k || !/[A-Za-zÆØÅæøå]/.test(k)) return str;
+  const v = trText(k);
+  if(v==null) return str;
+  const lead = str.match(/^\s*/)[0], trail = str.match(/\s*$/)[0];
+  return lead + v + trail;
+}
+const TR_ATTR = ['placeholder','title','aria-label','alt'];
+function trNode(root){
+  if(LANG!=='en' || !root) return;
+  if(root.nodeType===3){ const p = root.parentNode; if(p && !p.closest?.('script,style,[data-notr]') && (p.tagName!=='TEXTAREA' || ctx?.demo)){ const n = tr(root.data); if(n!==root.data) root.data = n } return }
+  if(root.nodeType!==1) return;
+  if(root.closest('script,style,[data-notr]')) return;
+  const els = [root, ...root.querySelectorAll('*')];
+  els.forEach(el=>{
+    TR_ATTR.forEach(a=>{ if(el.hasAttribute(a)){ const v = el.getAttribute(a), n = tr(v); if(n!==v) el.setAttribute(a, n) } });
+    if(ctx?.demo && el.tagName==='INPUT' && el.type==='text' && el.value){ const n = tr(el.value); if(n!==el.value){ el.value = n; el.setAttribute('value', n) } }
+  });
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: t => t.parentNode.closest('script,style,[data-notr]') || (t.parentNode.tagName==='TEXTAREA' && !ctx?.demo) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+  const ts = []; while(w.nextNode()) ts.push(w.currentNode);
+  ts.forEach(t=>{ const n = tr(t.data); if(n!==t.data) t.data = n });
+}
+new MutationObserver(ms=>{ if(LANG!=='en') return; ms.forEach(m=>{ if(m.type==='characterData') trNode(m.target); else m.addedNodes.forEach(trNode) }) })
+  .observe(document.body, {childList:true, subtree:true, characterData:true});
+function setLang(l){
+  LANG = l; LS.set('lang', l); document.documentElement.lang = l;
+  const u = new URL(location.href); if(u.searchParams.has('lang')){ u.searchParams.delete('lang'); history.replaceState(null,'',u) }
+}
 
 /* ===================== State & context ===================== */
 let ctx = null; // {teamId, demo, role:'rider'|'ds', riderId}
@@ -468,8 +1416,8 @@ async function touchPresence(extra={}){
     device: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Mobil' : 'Computer', ...extra}) }catch(e){ console.warn('presence', e) }
 }
 setInterval(()=>{ if(user() && document.visibilityState==='visible') touchPresence() }, 120e3);
-const ago = ts => { const m = Math.round((Date.now()-ts)/60e3); if(m<1) return 'lige nu'; if(m<60) return `for ${m} min siden`; const h=Math.round(m/60); if(h<24) return `for ${h} t siden`; const d=Math.round(h/24); return d<14 ? `for ${d} dage siden` : new Date(ts).toLocaleDateString('da-DK') };
-const stamp = ts => new Date(ts).toLocaleString('da-DK',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+const ago = ts => { const m = Math.round((Date.now()-ts)/60e3); if(m<1) return 'lige nu'; if(m<60) return `for ${m} min siden`; const h=Math.round(m/60); if(h<24) return `for ${h} t siden`; const d=Math.round(h/24); return d<14 ? `for ${d} dage siden` : new Date(ts).toLocaleDateString(LOC()) };
+const stamp = ts => new Date(ts).toLocaleString(LOC(),{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
 const AD = { logs:[], more:true, users:null, filter:'', role:'' };
 const FREE_RIDERS = 5;
@@ -506,7 +1454,7 @@ const nl = s => esc(s).replace(/\n/g,'<br>');
 const today = () => { const d=new Date(); d.setHours(0,0,0,0); return d };
 const toDate = s => { const [y,m,d]=(s||'').split('-').map(Number); return new Date(y,(m||1)-1,d||1) };
 const daysTo = s => Math.round((toDate(s)-today())/864e5);
-const fmt = (s,o={weekday:'short',day:'numeric',month:'short'}) => s ? toDate(s).toLocaleDateString('da-DK',o) : '';
+const fmt = (s,o={weekday:'short',day:'numeric',month:'short'}) => s ? toDate(s).toLocaleDateString(LOC(),o) : '';
 const isPast = r => daysTo(r.endDate||r.date) < 0;
 const countdown = r => { const d=daysTo(r.date), e=daysTo(r.endDate||r.date);
   if(e<0) return '<span class="count done">Kørt</span>';
@@ -615,7 +1563,7 @@ function parseGPX(text){
 }
 const kmToIdx = (rt, km) => { const k = Number(String(km).replace(',','.')); if(!isFinite(k)) return -1; let best=0, bd=1e9; rt.d.forEach((v,i)=>{ const x=Math.abs(v-k); if(x<bd){ bd=x; best=i } }); return best };
 const nearestIdx = (rt, lat, lon) => { let best=0, bd=1e18; const c=Math.cos(lat*Math.PI/180); rt.lat.forEach((a,i)=>{ const dy=a-lat, dx=(rt.lon[i]-lon)*c, v=dx*dx+dy*dy; if(v<bd){ bd=v; best=i } }); return best };
-const fmtKm = v => (Math.round(v*10)/10).toString().replace('.',',');
+const fmtKm = v => { const t = (Math.round(v*10)/10).toString(); return LANG==='en' ? t : t.replace('.',',') };
 function routeThumb(rt, size=92){
   const lat0 = rt.lat.reduce((a,b)=>a+b,0)/rt.lat.length, c = Math.cos(lat0*Math.PI/180);
   const xs = rt.lon.map(v=>v*c), ys = rt.lat.map(v=>-v);
@@ -740,14 +1688,16 @@ function topbar(){
   return `<header class="top"><div class="wrap">
     <a class="logo" href="#/" data-act="front">${I.logo}Race<b>Brief</b></a><div class="sp"></div>
     <span class="savedot" title="Gem-status"></span>
+    <div class="langsw" data-notr><button class="${LANG==='da'?'on':''}" data-act="lang" data-v="da" aria-label="Dansk">DA</button><button class="${LANG==='en'?'on':''}" data-act="lang" data-v="en" aria-label="English">EN</button></div>
     ${pill ? `<a class="rolepill" href="#/" data-act="front" style="text-decoration:none">${pill}</a>` : ''}
     ${user() ? `<button class="logoutbtn" data-act="logout">${I.out}Log ud</button>` : ''}
   </div></header><div class="stripe"></div>
   ${ctx?.demo ? `<div class="demobar"><div class="wrap">▶ DEMO · ${esc(DEMO_NAME)} – data deles med alle der tester</div></div>` : ''}`;
 }
 const plainTop = () => { ctx = null; return topbar() };
-const MANUAL = 'RaceBrief-brugermanual.pdf';
-const foot = (onFront=(!location.hash||location.hash==='#/')) => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="${MANUAL}" target="_blank" rel="noopener">📘 Brugermanual (PDF)</a>${onFront?'':' · <a href="#/">Forside</a>'}</div>`;
+const MANUALS = {da:'RaceBrief-brugermanual.pdf', en:'RaceBrief-user-manual.pdf'};
+const manual = () => MANUALS[LANG] || MANUALS.da;
+const foot = (onFront=(!location.hash||location.hash==='#/')) => `<div class="foot wrap">RaceBrief · løbsforberedelse & evaluering<br><a href="${manual()}" target="_blank" rel="noopener">📘 Brugermanual (PDF)</a>${onFront?'':' · <a href="#/">Forside</a>'}</div>`;
 const homeFab = () => ctx?.demo ? `<a class="fab" href="#/demo">↺ Skift rolle</a>` : ctx?.role==='rider' ? '' : `<a class="fab" href="#/">⌂ Forside</a>`;
 const emptyDemo = () => `<div class="card" style="text-align:center;padding:28px 16px"><h3>Demoen er tom</h3><p class="muted small">Der er ingen demodata lige nu – prøv igen senere.</p><a class="btn red" href="#/">Til forsiden</a></div>`;
 const heroSmall = (kicker, title, sub='') => `<section class="hero" style="padding-bottom:58px"><div class="chev">›››</div><div class="wrap"><div class="kicker">${kicker}</div><h1 style="font-size:44px">${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
@@ -755,9 +1705,9 @@ const heroSmall = (kicker, title, sub='') => `<section class="hero" style="paddi
 function raceRow(r, href, extraTags='', cls=''){
   const d = toDate(r.date);
   return `<a class="race ${isPast(r)?'past':''} ${cls}" href="${href}">
-    <div class="date"><b>${d.getDate()}</b><i>${d.toLocaleDateString('da-DK',{month:'short'}).replace('.','')}</i></div>
+    <div class="date"><b>${d.getDate()}</b><i>${d.toLocaleDateString(LOC(),{month:'short'}).replace('.','')}</i></div>
     <div class="grow"><h4>${esc(r.name)}</h4>
-      <div class="meta">${[r.location, r.distance?r.distance+' km':'', r.endDate?'til '+fmt(r.endDate,{day:'numeric',month:'short'}):''].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="meta">${[r.location, r.distance?r.distance+' km':'', r.endDate?_('til ','to ')+fmt(r.endDate,{day:'numeric',month:'short'}):''].filter(Boolean).map(esc).join(' · ')}</div>
       <div class="tags">${(r.profile||[]).map(p=>`<span class="tag">${esc(p)}</span>`).join('')}${r.home?'<span class="tag red">Hjemmeløb</span>':''}${kindOf(r)==='udtagelse'?'<span class="tag dark">✈ Udtagelse</span>':''}${extraTags}</div></div>
     <span class="arrow">›</span></a>`;
 }
@@ -767,7 +1717,7 @@ async function vFront(){
   const u = user(); const ms = u ? memberships() : [];
   const how = `<div class="sec"><div class="sech"><h2>Sådan virker det</h2></div>
       <div class="card small"><b>1 · Før løbet</b> – DS udfylder mål, opgaver, nøglesituationer og plan. Hver rytter sætter sit eget fokus og tjekker pakkelisten.<hr class="d"><b>2 · Efter løbet</b> – kort holdopsamling, og hver rytter reflekterer og giver scores. DS ser læringerne samlet.<hr class="d"><b>🔒 Privat</b> – rytterne logger ind via deres personlige link og ser kun deres egne svar og holdets oplæg.
-        <a class="btn ghost block" style="margin-top:14px" href="${MANUAL}" target="_blank" rel="noopener">📘 Hent brugermanualen (PDF)</a></div></div>`;
+        <a class="btn ghost block" style="margin-top:14px" href="${manual()}" target="_blank" rel="noopener">📘 Hent brugermanualen (PDF)</a></div></div>`;
   const hero = (kicker, title, sub) => `<section class="hero"><div class="chev">›››</div><div class="wrap">
     <div class="kicker">${kicker}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="road"></div></section>`;
   const jersey = t => `<div class="jersey">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div>`;
@@ -1210,7 +2160,7 @@ function seasonView(){
     : 'Der skal være løb både med og uden plan holdt for at sammenligne.';
   const maxP = Math.max(1, ...groups.map(g=>g.place||0));
   return `<div class="card"><b>Alle kørte løb</b><p class="hint" style="margin:2px 0 8px">Tryk på en overskrift for at sortere.</p>
-    <div class="tscroll"><table class="stable"><thead><tr>${th('date','Dato')}${th('name','Løb')}${th('place','Plac.',1)}${th('plan','Plan')}${th('own','Egen',1)}${th('team','Hold',1)}${th('coop','Samarb.',1)}${th('n','Kørte',1)}</tr></thead>
+    <div class="tscroll"><table class="stable"><thead><tr>${th('date','Dato')}${th('name',_('Løb','Race'))}${th('place','Plac.',1)}${th('plan','Plan')}${th('own','Egen',1)}${th('team','Hold',1)}${th('coop','Samarb.',1)}${th('n','Kørte',1)}</tr></thead>
     <tbody>${sorted.map(x=>`<tr><td>${fmt(x.date,{day:'numeric',month:'short'})}</td><td><a href="${L.dRace(x.r.id)}?tab=eval">${esc(x.name)}</a></td><td class="n">${x.place??'–'}</td><td>${x.plan?`<i class="pdot" style="background:${PLANC[x.plan]}"></i>${x.plan}`:'<span class="muted">–</span>'}</td><td class="n">${f1(x.own)}</td><td class="n">${f1(x.team)}</td><td class="n">${f1(x.coop)}</td><td class="n">${x.n||'–'}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="card"><b>Udvikling over sæsonen</b>
     <div class="chips" style="margin:8px 0 10px">${Object.entries(ML).map(([k,l])=>`<button class="chip ${metric===k?'on':''}" style="padding:6px 11px;font-size:13px" data-act="smetric" data-v="${k}">${l}</button>`).join('')}</div>
@@ -1399,7 +2349,7 @@ function adminGroups(teams){
     <div class="row"><div class="grow"><div class="kicker" style="color:var(--red)">DS</div><b>${esc(email)}</b><div class="small muted">${ts.length} hold</div></div>
       <button class="btn ghost sm" style="color:var(--danger);border-color:#f3c3c0" data-act="admdelds" data-v="${esc(email)}">Slet alt fra DS</button></div>
     ${ts.map(t=>`<div class="row" style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><div class="jersey" style="width:38px;height:38px;border-radius:10px;background:var(--red);color:#fff;display:grid;place-items:center;font-family:var(--cond);font-weight:800;font-size:18px;flex:none">${esc((t.name||'?').replace(/^team\s+/i,'').slice(0,1).toUpperCase())}</div>
-      <div class="grow"><b>${esc(t.name)}</b><div class="small muted">Sæson ${esc(t.season||'–')}${t.createdAt?' · oprettet '+new Date(t.createdAt).toLocaleDateString('da-DK'):''}</div></div>
+      <div class="grow"><b>${esc(t.name)}</b><div class="small muted">Sæson ${esc(t.season||'–')}${t.createdAt?' · oprettet '+new Date(t.createdAt).toLocaleDateString(LOC()):''}</div></div>
       <a class="btn ghost sm" href="#/admin/t/${t.id}">Åbn</a><button class="btn ghost sm" style="color:var(--danger)" data-act="admdelteam" data-id="${t.id}">Slet</button></div>`).join('')}
   </div>`).join('');
 }
@@ -1653,6 +2603,7 @@ document.addEventListener('click', async e=>{
     case 'reset': { const em=val('le'); if(!em){ lmsg('Skriv din e-mail i feltet ovenfor først.'); break }
       try{ await fb.sendPasswordResetEmail(auth,em); lmsg('Vi har sendt et link til at nulstille koden – tjek også spam.','ok') }catch(err){ lmsg(esc(fbMsg(err))) } break }
     case 'pastelink': { const t=val('jl'); const m=t.match(/#\/join\/[^\s]+/); if(!m){ lmsg('Det ligner ikke et RaceBrief-link. Det skal indeholde “#/join/”.'); break } location.hash=m[0]; break }
+    case 'lang': setLang(v); await render(false); break;
     case 'logout': {
       const anon = user()?.isAnonymous;
       if(anon && !await confirmBox('Log ud?','Du skal bruge dit personlige link fra din DS for at logge ind igen.','Log ud')) break;
@@ -1743,15 +2694,19 @@ document.addEventListener('click', async e=>{
     case 'remind': { const r=race(id); const past=isPast(r); const p=parts(r);
       const miss = p.yes.filter(x=>{ const en=entry(id,x.id); return past ? !(en.refl1||en.refl3) : !en.focus });
       const names = a => a.map(x=>x.name.split(' ')[0]).join(', ');
-      const where = ctx.demo ? appUrl() : 'RaceBrief (åbn via dit personlige link)';
+      const where = ctx.demo ? appUrl() : _('RaceBrief (åbn via dit personlige link)','RaceBrief (open it via your personal link)');
       const parts_ = [];
-      if(!past && p.unk.length) parts_.push(`Hej ${names(p.unk)} 🚴 Kører I ${r.name} ${fmt(r.date)}? Meld til eller fra i ${where}${kindOf(r)==='udtagelse'?' – kun hvis I er udtaget':''}.`);
-      if(miss.length) parts_.push(past ? `Hej ${names(miss)} 👋 Husk at udfylde jeres refleksion efter ${r.name} i ${where} – det tager 3 minutter.`
-                                       : `Hej ${names(miss)} – I er meldt til ${r.name}. Husk at sætte jeres fokus${kindOf(r)==='dk'?' og at tilmelde jer via løbet':''} i ${where}.`);
+      const sel = kindOf(r)==='udtagelse';
+      if(!past && p.unk.length) parts_.push(EN_() ? `Hi ${names(p.unk)} 🚴 Are you racing ${r.name} ${fmt(r.date)}? Sign up or opt out in ${where}${sel?' – only if you have been selected':''}.`
+                                                  : `Hej ${names(p.unk)} 🚴 Kører I ${r.name} ${fmt(r.date)}? Meld til eller fra i ${where}${sel?' – kun hvis I er udtaget':''}.`);
+      if(miss.length) parts_.push(EN_() ? (past ? `Hi ${names(miss)} 👋 Remember to fill in your reflection after ${r.name} in ${where} – it takes 3 minutes.`
+                                                : `Hi ${names(miss)} – you're signed up for ${r.name}. Remember to set your focus${!sel?' and to register via the race':''} in ${where}.`)
+                                       : past ? `Hej ${names(miss)} 👋 Husk at udfylde jeres refleksion efter ${r.name} i ${where} – det tager 3 minutter.`
+                                       : `Hej ${names(miss)} – I er meldt til ${r.name}. Husk at sætte jeres fokus${!sel?' og at tilmelde jer via løbet':''} i ${where}.`);
       if(!parts_.length){ toast('Alle er klar ✓'); break }
       await copyText(parts_.join('\n\n'),'Påmindelse kopieret – sæt den ind i holdchatten'); break }
     case 'ics': { const r=race(id); const d=(r.date||'').replace(/-/g,''); const end=new Date(toDate(r.endDate||r.date).getTime()+864e5); const de=`${end.getFullYear()}${String(end.getMonth()+1).padStart(2,'0')}${String(end.getDate()).padStart(2,'0')}`;
-      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RaceBrief//DA','BEGIN:VEVENT',`UID:${r.id}@racebrief`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').split('.')[0]}Z`,`DTSTART;VALUE=DATE:${d}`,`DTEND;VALUE=DATE:${de}`,`SUMMARY:🚴 ${r.name}`,`LOCATION:${r.location||''}`,`DESCRIPTION:${teamName()} – husk at læse oplægget i RaceBrief`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RaceBrief//DA','BEGIN:VEVENT',`UID:${r.id}@racebrief`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').split('.')[0]}Z`,`DTSTART;VALUE=DATE:${d}`,`DTEND;VALUE=DATE:${de}`,`SUMMARY:🚴 ${r.name}`,`LOCATION:${r.location||''}`,`DESCRIPTION:${teamName()} – ${_('husk at læse oplægget i RaceBrief','remember to read the brief in RaceBrief')}`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
       const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); a.download=slug(r.name)+'.ics'; a.click(); break }
     case 'newrace': { const m=await modal(`<h2>Nyt løb</h2>
         <label class="lbl">Navn</label><input type="text" id="rn" placeholder="fx Grand Prix Odder">
@@ -1806,7 +2761,7 @@ document.addEventListener('click', async e=>{
       logAct('Eksporterede backup', {role:'admin', detail:`${n} dokumenter`}); toast(`Backup hentet – ${n} dokumenter`); b.disabled=false; b.textContent='⤓ Download JSON-backup'; break }
     case 'admexportcsv': { const logs = await D.query('logs',{order:'ts',dir:'desc'});
       const q = x => `"${String(x??'').replace(/"/g,'""')}"`;
-      const csv = ['Tidspunkt;Hvem;Rolle;Handling;Mål;Hold;Detaljer', ...logs.map(l=>[new Date(l.ts).toLocaleString('da-DK'),l.who,l.role,l.action,l.target,l.teamName,l.detail].map(q).join(';'))].join('\r\n');
+      const csv = [_('Tidspunkt;Hvem;Rolle;Handling;Mål;Hold;Detaljer','Time;Who;Role;Action;Target;Team;Details'), ...logs.map(l=>[new Date(l.ts).toLocaleString(LOC()),l.who,l.role,l.action,l.target,l.teamName,l.detail].map(q).join(';'))].join('\r\n');
       download(`racebrief-aktivitet-${new Date().toISOString().slice(0,10)}.csv`, '\ufeff'+csv, 'text/csv'); toast(`${logs.length} hændelser eksporteret`); break }
     case 'admimport': { const f = document.getElementById('impfile')?.files?.[0]; const msg = h => { const m=document.getElementById('impmsg'); if(m) m.innerHTML=h };
       if(!f){ msg('<div class="err">Vælg en fil først.</div>'); break }
@@ -1827,6 +2782,7 @@ document.addEventListener('click', async e=>{
 });
 
 /* ===================== Boot ===================== */
+i18nLoad(document.getElementById('i18n-en').textContent); document.documentElement.lang = LANG; trNode(document.body);
 try{ await initFirebase(); presenceP = touchPresence(); await render(true) }
 catch(e){
   console.error(e); fbErr = fbMsg(e);

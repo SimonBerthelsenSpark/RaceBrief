@@ -60,7 +60,13 @@ Admin → **Eksport** henter hele databasen som én JSON-fil:
 Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importeres igen 1:1 (Admin → Eksport → Importér) – eller læses af ethvert andet værktøj. Aktivitetsloggen kan også hentes som CSV til Excel.
 
 ## Brugermanual
-`RaceBrief-brugermanual.pdf` ligger i roden og kan hentes fra appen (forsiden og bunden af alle sider).
+`RaceBrief-brugermanual.pdf` (dansk) og `RaceBrief-user-manual.pdf` (engelsk) ligger i roden. Appen linker til den manual, der passer til det valgte sprog (forsiden og bunden af alle sider).
+
+## Sprog (dansk / engelsk)
+- Vælg **DA | EN** i toppen af alle sider. Valget gemmes på enheden. Et link med `?lang=en` åbner appen på engelsk.
+- Appen er skrevet på dansk; på engelsk oversættes teksterne, når de vises. Ordbogen ligger i `<script type="text/plain" id="i18n-en">` i `index.html` (én linje pr. tekst: `dansk => engelsk`, `{}` = vilkårlig tekst, `{#}` = tal).
+- Data gemmes uændret (fx profil "Kuperet", type "Sidevind"), så hold kan skifte sprog frit. Tekster, som DS og ryttere selv skriver, oversættes ikke – undtagen demo-holdets tekster.
+- Ny tekst i appen? Tilføj en linje i ordbogen, ellers vises den på dansk i den engelske udgave.
 
 ## Bemærk
 - Løbsdatoer for 2027 er *forventede* – tjek DCU's løbskalender.
