@@ -514,6 +514,7 @@ Skadet => Injured
 Ikke udtaget => Not selected
 Andet => Other
 Rød / gul => Red / yellow
+Rød / hvid => Red / white
 Blå / gul => Blue / yellow
 Grøn / hvid => Green / white
 Orange / gul => Orange / yellow
@@ -1611,7 +1612,7 @@ const kindOf = r => r?.kind==='udtagelse' ? 'udtagelse' : 'dk';
 const checkList = r => kindOf(r)==='dk' ? [CHECK_DK, ...CHECK_BASE] : CHECK_BASE;
 const checkDone = (r,e) => { const keys = new Set(checkList(r).map(c=>c[0])); return (e.checklist||[]).filter(k=>keys.has(k)).length };
 const NOGO = ['Syg','Skadet','Ikke udtaget','Andet'];
-const THEMES = [['Rød / gul','#e2231a','#ffd200'],['Blå / gul','#1d5fd6','#ffd200'],['Grøn / hvid','#12924f','#ffffff'],['Orange / gul','#ff6a13','#ffd200'],['Lilla / gul','#6b2fd6','#ffd200'],['Lyseblå / hvid','#1aa3e0','#ffffff']];
+const THEMES = [['Rød / gul','#e2231a','#ffd200'],['Rød / hvid','#d71920','#ffffff'],['Blå / gul','#1d5fd6','#ffd200'],['Grøn / hvid','#12924f','#ffffff'],['Orange / gul','#ff6a13','#ffd200'],['Lilla / gul','#6b2fd6','#ffd200'],['Lyseblå / hvid','#1aa3e0','#ffffff']];
 const DEFAULT_COLORS = {primary:'#e2231a', accent:'#ffd200'};
 function lum(hex){ const m=/^#?([0-9a-f]{6})$/i.exec(hex||''); if(!m) return .5; const n=parseInt(m[1],16); const c=[n>>16,(n>>8)&255,n&255].map(v=>{ v/=255; return v<=.03928 ? v/12.92 : ((v+.055)/1.055)**2.4 }); return .2126*c[0]+.7152*c[1]+.0722*c[2] }
 function shade(hex,f){ const m=/^#?([0-9a-f]{6})$/i.exec(hex||''); if(!m) return hex; const n=parseInt(m[1],16); return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v*(1-f)).toString(16).padStart(2,'0')).join('') }
