@@ -2567,7 +2567,7 @@ function finishRow(r){
   const cams = finishCams(S.routes[r.id]); if(!cams.length) return '';
   return `<div class="finrow"><div class="small" style="font-weight:700;margin-bottom:6px">👀 ${_('Se opløbet i Street View','See the finale in Street View')}</div>
     <div class="chips">${cams.map(c=>`<a class="chip ${c.turn?'on':''}" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}</a>`).join('')}</div>
-    <div class="hint" style="margin-top:6px">${_('Åbner Google Maps og kigger i kørselsretningen. Billederne kan være nogle år gamle.','Opens Google Maps looking in the race direction. The imagery may be a few years old.')}</div></div>`;
+    <div class="hint" style="margin-top:6px">${ctx?.demo ? _('Demo: ruten her er opdigtet og følger ikke rigtige veje, så Google har ingen billeder. Med løbets rigtige GPX virker det.','Demo: this route is made up and does not follow real roads, so Google has no imagery. It works with the race’s real GPX.') : _('Åbner Google Maps og kigger i kørselsretningen. Billederne kan være nogle år gamle.','Opens Google Maps looking in the race direction. The imagery may be a few years old.')}</div></div>`;
 }
 
 /* ===================== Layout ===================== */
