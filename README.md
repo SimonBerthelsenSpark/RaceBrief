@@ -130,3 +130,7 @@ Demo-løbet `odder-2027` bruger den rigtige GPX for Kvickly Odder Løbet (én om
 ## Omgange (rundstrækning)
 
 Løb på en rundstrækning: DS uploader én omgang (GPX) og skriver antal under *Omgange* i stamdata. Ruten gemmes som én omgang (`routes`), og appen ganger den op (`lapRoute`/`syncRoutes`), så distance, højdemeter, profil, vind, sving, Street View og frempind passer til hele løbet. Stigninger vises pr. omgang. Demo-løbet Kvickly Odder Løb 2027 kører 4 × 26,3 km.
+
+### Dæktryk-modellen (kalibreret mod Silca)
+
+Tryk (bar) = 833,2 × hjullast^0,18 / målt bredde^1,694 × underlag × dæktype, med hjullast = 48 % (for) / 52 % (bag) af systemvægten. Fittet til 6 Silca-beregninger (65–85 kg, 31–33 mm målt, Cat. 1–3-fart) – rammer dem inden for 0,05 bar. Underlag: god asfalt 1, slidt 0,95, brosten 0,778, grus 0,72 (ikke kalibreret). Dæktype: racerdæk tubeless/latex 1, træningsdæk 0,977, butyl 0,94. Vådt 0,95 (egen antagelse). Hookless max 5 bar.

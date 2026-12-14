@@ -2736,16 +2736,18 @@ function packCard(r){
 
 /* ===================== Dæktryk-beregner ===================== */
 // Udgangspunkt efter dækbredde og belastning pr. hjul (kalibreret mod gængse beregnere). Vægten gemmes kun på telefonen.
-const TIRE_SURF = [['god', 'God asfalt', 1], ['slidt', 'Slidt asfalt', .96], ['brosten', 'Brosten', .88], ['grus', 'Grus', .82]];
-const TIRE_SETUP = [['tl', 'Tubeless', 1], ['latex', 'Latex/TPU-slange', 1.02], ['butyl', 'Butyl-slange', 1.04]];
-function tireCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem('rb_tire')||'{}') }catch{} return {kg:c.kg??'', bike:c.bike??8, mw:c.mw??'', w:c.w??28, rim:c.rim??21, setup:c.setup??'tl', hookless:!!c.hookless, surf:c.surf??'god', wet:c.wet} }
+// Faktorer fittet til 6 Silca-beregninger (48/52, Cat. 1–3-fart). Slidt asfalt × træningsdæk = 0,928 i data – fordelt som 0,95 × 0,977 (antagelse).
+// Grus og vådt føre er ikke kalibreret.
+const TIRE_SURF = [['god', 'God asfalt', 1], ['slidt', 'Slidt asfalt', .95], ['brosten', 'Brosten', .778], ['grus', 'Grus', .72]];
+const TIRE_SETUP = [['tl', 'Racerdæk (tubeless/latex)', 1], ['mid', 'Træningsdæk (tubeless/latex)', .977], ['butyl', 'Butyl-slange', .94]];
+function tireCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem('rb_tire')||'{}') }catch{} return {kg:c.kg??'', bike:c.bike??8, mw:c.mw??'', w:c.w??28, rim:c.rim??21, setup:(c.setup==='latex'?'tl':c.setup)??'tl', hookless:!!c.hookless, surf:c.surf??'god', wet:c.wet} }
 function tireSave(c){ try{ localStorage.setItem('rb_tire', JSON.stringify(c)) }catch{} }
 function tireCalc(c, wetAuto){
   const kg = Number(String(c.kg).replace(',','.')); if(!(kg>=30 && kg<=130)) return null;
   const mw = Number(String(c.mw).replace(',','.'));
   const sys = kg + Number(c.bike||8), w = mw>=18 && mw<=60 ? mw : Number(c.w) + (Number(c.rim)-19)*0.4;  // målt bredde, ellers: fælgen gør dækket lidt bredere
-  // Kalibreret mod Silca (70 kg system, 31 mm målt, ny asfalt, tubeless, 48/52 → 4,65 / 4,80 bar)
-  const base = load => 71.1 * Math.pow(load, 0.397) / Math.pow(w, 1.2);
+  // Fittet til 6 Silca-beregninger (65–85 kg, 31–33 mm målt) – rammer dem inden for 0,05 bar
+  const base = load => 833.2 * Math.pow(load, 0.18) / Math.pow(w, 1.694);
   const f = (TIRE_SURF.find(x=>x[0]===c.surf)||TIRE_SURF[0])[2] * (TIRE_SETUP.find(x=>x[0]===c.setup)||TIRE_SETUP[0])[2] * ((c.wet ?? wetAuto) ? .95 : 1);
   let fr = base(sys*0.48)*f, re = base(sys*0.52)*f; let capped = false;
   if(c.hookless && re > 5){ re = 5; capped = true } if(c.hookless && fr > 5){ fr = 5; capped = true }
@@ -2762,10 +2764,10 @@ function tireHtml(r){
     <label class="lbl">${_('Dækbredde','Tyre width')}</label><div class="chips">${chips('w', [[25,'25 mm'],[28,'28 mm'],[30,'30 mm'],[32,'32 mm']])}</div>
     <label class="lbl">${_('Fælg, indvendig bredde','Rim, internal width')}</label><div class="chips">${chips('rim', [[19,'19 mm'],[21,'21 mm'],[23,'23 mm'],[25,'25 mm']])}</div>
     <label class="lbl">${_('Målt dækbredde','Measured tyre width')} <small>(mm, ${_('valgfri – bruges i stedet for dæk + fælg','optional – used instead of tyre + rim')})</small></label><input type="text" inputmode="decimal" id="tiremw" value="${esc(c.mw)}" placeholder="fx 30,5" style="max-width:140px">
-    <label class="lbl">${_('Opsætning','Setup')}</label><div class="chips">${chips('setup', TIRE_SETUP.map(x=>[x[0], _(x[1], x[1]==='Butyl-slange'?'Butyl tube':x[1]==='Latex/TPU-slange'?'Latex/TPU tube':x[1])]))}<button class="chip ${c.hookless?'on':''}" data-act="tire" data-k="hookless" data-v="${c.hookless?'':'1'}">Hookless</button></div>
+    <label class="lbl">${_('Opsætning','Setup')}</label><div class="chips">${chips('setup', TIRE_SETUP.map(x=>[x[0], _(x[1], {tl:'Race tyre (tubeless/latex)', mid:'Training tyre (tubeless/latex)', butyl:'Butyl tube'}[x[0]])]))}<button class="chip ${c.hookless?'on':''}" data-act="tire" data-k="hookless" data-v="${c.hookless?'':'1'}">Hookless</button></div>
     <label class="lbl">${_('Underlag','Surface')}</label><div class="chips">${chips('surf', TIRE_SURF.map(x=>[x[0], _(x[1], {God:'Good tarmac',Slidt:'Rough tarmac',Brosten:'Cobbles',Grus:'Gravel'}[x[1].split(' ')[0]])]))}<button class="chip ${(c.wet ?? wetAuto)?'on':''}" data-act="tire" data-k="wet" data-v="${(c.wet ?? wetAuto)?'0':'1'}">🌧 ${_('Vådt','Wet')}${c.wet==null && wetAuto?' (auto)':''}</button></div>
     <div class="tireout">${tireOut(r)}</div>
-    <p class="hint" style="margin-top:8px">${_('Et udgangspunkt – tjek altid max tryk på dæk og fælg, og justér efter følelsen. Silca og andre har mere detaljerede beregnere. Din vægt gemmes kun på denne telefon.','A starting point – always check the max pressure on tyre and rim, and adjust to feel. Silca and others have more detailed calculators. Your weight is only stored on this phone.')}</p>`;
+    <p class="hint" style="margin-top:8px">${_('Kalibreret mod Silcas beregner ved racerfart og 48/52-fordeling. Tjek altid max tryk på dæk og fælg, og justér efter følelsen. Din vægt gemmes kun på denne telefon.','Calibrated against Silca’s calculator at race speed and 48/52 distribution. Always check the max pressure on tyre and rim, and adjust to feel. Your weight is only stored on this phone.')}</p>`;
 }
 function tireOut(r){
   const c = tireCfg(); const wetAuto = !!wxSummary(r ? WX[r.id]?.data : null)?.rain; const res = tireCalc(c, wetAuto);
