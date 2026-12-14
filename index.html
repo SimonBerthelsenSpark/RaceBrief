@@ -2906,6 +2906,7 @@ function vDsRace(raceId,q){
   return `${topbar()}${raceHead(r,L.dHome(),'Holdets løb')}<div class="wrap">
     <div class="tabs">${[['brief','Oplæg'],['riders','Rytterne'],['eval','Evaluering']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-k="${key}" data-v="${k}">${l}</button>`).join('')}</div>
     ${body}
+    <button class="btn ghost block" data-act="ics" data-id="${r.id}">📅 Læg løbet i min kalender</button>
     <p class="small muted" style="text-align:center">Alt gemmes automatisk ✓</p>
     <div style="text-align:center;margin-top:20px"><button class="btn ghost sm" data-act="delrace" data-id="${r.id}" style="color:var(--danger)">Slet løb</button></div>
   </div>${homeFab()}${foot()}`;
@@ -3587,8 +3588,8 @@ document.addEventListener('click', async e=>{
                                        : `Hej ${names(miss)} – I er meldt til ${r.name}. Husk at sætte jeres fokus${!sel?' og at tilmelde jer via løbet':''} i ${where}.`);
       if(!parts_.length){ toast('Alle er klar ✓'); break }
       await copyText(parts_.join('\n\n'),'Påmindelse kopieret – sæt den ind i holdchatten'); break }
-    case 'ics': { const r=race(id); const d=(r.date||'').replace(/-/g,''); const end=new Date(toDate(r.endDate||r.date).getTime()+864e5); const de=`${end.getFullYear()}${String(end.getMonth()+1).padStart(2,'0')}${String(end.getDate()).padStart(2,'0')}`;
-      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RaceBrief//DA','BEGIN:VEVENT',`UID:${r.id}@racebrief`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').split('.')[0]}Z`,`DTSTART;VALUE=DATE:${d}`,`DTEND;VALUE=DATE:${de}`,`SUMMARY:🚴 ${r.name}`,`LOCATION:${r.location||''}`,`DESCRIPTION:${teamName()} – ${_('husk at læse oplægget i RaceBrief','remember to read the brief in RaceBrief')}`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+    case 'ics': { const r=race(id); const icsEsc = t => String(t).replace(/[\\;,]/g, m=>'\\'+m); const d=(r.date||'').replace(/-/g,''); const end=new Date(toDate(r.endDate||r.date).getTime()+864e5); const de=`${end.getFullYear()}${String(end.getMonth()+1).padStart(2,'0')}${String(end.getDate()).padStart(2,'0')}`;
+      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RaceBrief//DA','BEGIN:VEVENT',`UID:${r.id}@racebrief`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').split('.')[0]}Z`,...(r.startTime && !r.endDate ? [`DTSTART:${d}T${r.startTime.replace(':','')}00`,`DTEND:${d}T${String(Math.min(23,+r.startTime.slice(0,2)+4)).padStart(2,'0')}${r.startTime.slice(3,5)}00`] : [`DTSTART;VALUE=DATE:${d}`,`DTEND;VALUE=DATE:${de}`]),`SUMMARY:🚴 ${icsEsc(r.name)}`,`LOCATION:${icsEsc(r.location||'')}`,`DESCRIPTION:${teamName()} – ${ctx.role==='ds'?_('oplæg og deltagere i RaceBrief','brief and riders in RaceBrief'):_('husk at læse oplægget i RaceBrief','remember to read the brief in RaceBrief')}${r.link?'\\n'+_('Tilmelding: ','Registration: ')+r.link:''}`,...(r.link?[`URL:${r.link}`]:[]),'END:VEVENT','END:VCALENDAR'].join('\r\n');
       const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); a.download=slug(r.name)+'.ics'; a.click(); break }
     case 'newrace': { const m=await modal(`<h2>Nyt løb</h2>
         <label class="lbl">Navn</label><input type="text" id="rn" placeholder="fx Grand Prix Odder">
