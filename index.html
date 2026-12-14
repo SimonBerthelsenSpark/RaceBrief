@@ -1238,6 +1238,7 @@ Størrelse => Size
 Antal => Copies
 🖨 Print strimler => 🖨 Print strips
 (valgfri) => (optional)
+Omgange => Laps
 ## demo
 Landsholdet U19 (demo) => National team U19 (demo)
 Nations Cup juniorer (eksempel) => Nations Cup juniors (example)
@@ -1518,7 +1519,7 @@ async function useCtx(c, reload){
     D.list(tp+'/attendance').catch(()=>[]), D.list(tp+'/suggestions').catch(()=>[]), D.list(tp+'/routes').catch(()=>[]), loadKudos(c)
   ]);
   S.kudos = kudos;
-  S.routes = Object.fromEntries(routes.map(x=>[x.id, x]));
+  S.routesRaw = Object.fromEntries(routes.map(x=>[x.id, x])); S.routes = {};
   S.att = Object.fromEntries(attendance.map(({id, ...rest})=>[id, rest]));
   S.sugg = sugg;
   S.team = team || (c.demo ? {name:DEMO_NAME} : null);
@@ -1528,6 +1529,7 @@ async function useCtx(c, reload){
   S.entries = Object.fromEntries(entries.map(e=>[e.id,e]));
   S.codes = Object.fromEntries(codes.map(x=>[x.id,x.code]));
   S.members = members;
+  syncRoutes();
 }
 const teamName = () => S.team?.name || DEMO_NAME;
 const L = {
@@ -1957,7 +1959,7 @@ async function loadWind(raceId, force){
   WX[raceId] = {key, status:'loading', data:rt.wind && rt.wind.key===key ? rt.wind : null}; paintWind(raceId);
   try{
     const data = await fetchWind(r, plan); data.key = key;
-    WX[raceId] = {key, status:'ok', data}; rt.wind = data;
+    WX[raceId] = {key, status:'ok', data}; rt.wind = data; if(S.routesRaw?.[raceId]) S.routesRaw[raceId].wind = data;
     if(ctx?.role==='ds') D.set(`${tpath()}/routes/${raceId}`, {wind:data}).catch(e=>console.warn('wind save', e));
   }catch(e){ console.warn('wind', e); WX[raceId] = {key, status:'err', data:WX[raceId]?.data||null} }
   paintWind(raceId);
@@ -2582,6 +2584,23 @@ function finishRow(r){
 }
 
 
+/* ===================== Omgange: én GPX-omgang ganges op til hele løbet ===================== */
+function lapRoute(raw, laps){
+  if(!raw?.d?.length) return raw;
+  laps = Math.max(1, Math.min(20, parseInt(laps)||1)); if(laps===1) return {...raw, laps:1, lapDist:raw.dist, _raw:raw};
+  const n = raw.d.length, L = raw.d[n-1], gap = hav({lat:raw.lat[n-1],lon:raw.lon[n-1]},{lat:raw.lat[0],lon:raw.lon[0]})/1000;
+  const lat=[], lon=[], ele=[], d=[];
+  for(let k=0; k<laps; k++){ const off = k*(L+gap);
+    for(let i=0; i<n; i++){ if(k && i===0 && gap < 0.01) continue; lat.push(raw.lat[i]); lon.push(raw.lon[i]); ele.push(raw.ele?.[i] ?? 0); d.push(+(off+raw.d[i]).toFixed(3)) } }
+  return {...raw, lat, lon, ele, d, dist:+d.at(-1).toFixed(1), gain:Math.round((raw.gain||0)*laps), laps, lapDist:raw.dist, _raw:raw};
+}
+function syncRoutes(){
+  S.routesRaw ||= {};
+  for(const id of Object.keys(S.routesRaw)){ const laps = Math.max(1, parseInt(race(id)?.laps)||1), cur = S.routes[id];
+    if(!cur || cur._raw !== S.routesRaw[id] || (cur.laps||1) !== laps){ S.routes[id] = lapRoute(S.routesRaw[id], laps); if(cur?.wind && !S.routes[id].wind) S.routes[id].wind = cur.wind } }
+  for(const id of Object.keys(S.routes)) if(!S.routesRaw[id]) delete S.routes[id];
+}
+
 /* ===================== Ruten forklaret (automatisk analyse af GPX) ===================== */
 function rtEleAt(rt, km){
   const d = rt.d, n = d.length; if(km <= d[0]) return rt.ele[0]; if(km >= d[n-1]) return rt.ele[n-1];
@@ -2639,12 +2658,12 @@ function finaleProfile(rt, turns){
 }
 function insightCard(r){
   const rt = S.routes[r.id]; if(!rt?.d?.length) return '';
-  const ds = ctx.role==='ds'; const climbs = routeClimbs(rt), turns = routeTurns(rt, 10);
+  const ds = ctx.role==='ds'; const lapN = rt.laps||1, base = lapN>1 && rt._raw ? rt._raw : rt; const climbs = routeClimbs(base), turns = routeTurns(rt, 10);
   const add = (km, type, text, stem) => ds && !isPast(r) ? `<div class="insbtns"><button class="iconbtn" title="${_('Nøglesituation','Key moment')}" data-act="ksauto" data-id="${r.id}" data-v="${esc(JSON.stringify({km:fmtKm(km), type, text}))}">＋</button><button class="iconbtn" title="${_('Frempind','Stem')}" data-act="stemadd" data-id="${r.id}" data-v="${esc(JSON.stringify({km:fmtKm(km), text:stem}))}">🏷</button></div>` : '';
-  const total = Math.round(rt.gain || climbs.reduce((s,c)=>s+c.gain,0)), hard = [...climbs].sort((x,y)=>y.max-x.max)[0];
+  const total = Math.round(rt.gain || climbs.reduce((s,c)=>s+c.gain,0)*lapN), hard = [...climbs].sort((x,y)=>y.max-x.max)[0];
   return `<div class="card insight"><div class="kicker" style="color:var(--red)">🧭 ${_('Ruten forklaret','The route explained')}</div>
-    <p class="small muted" style="margin:6px 0 10px">${fmtKm(rt.d.at(-1))} km · ${total} hm · ${climbs.length} ${climbs.length===1?_('stigning','climb'):_('stigninger','climbs')}${hard?` · ${_('stejleste','steepest')} ${Math.round(hard.max)} % ${_('ved km','at km')} ${fmtKm(hard.a)}`:''}${ds&&!isPast(r)?`<br>${_('＋ = nøglesituation · 🏷 = frempind-strimlen','＋ = key moment · 🏷 = stem sticker')}`:''}</p>
-    ${climbs.length ? `<div class="small" style="font-weight:700;margin-bottom:4px">⛰️ ${_('Stigninger','Climbs')}</div>${climbs.map(c=>`<div class="insrow"><span class="stemkm">km ${fmtKm(c.a)}</span><span class="grow">${climbLabel(c)}<span class="small muted"> · +${c.gain} hm</span></span>${add(c.a, 'Bakke', `${fmtKm(c.len)} km à ${pctFmt(c.avg)} %, max ${Math.round(c.max)} %`, `Bakke ${pctFmt(c.avg)} %`)}</div>`).join('')}` : `<p class="small muted">⛰️ ${_('Ingen markante stigninger på ruten.','No significant climbs on the route.')}</p>`}
+    <p class="small muted" style="margin:6px 0 10px">${fmtKm(rt.d.at(-1))} km${lapN>1?` (${lapN} × ${fmtKm(base.d.at(-1))} km)`:''} · ${total} hm · ${climbs.length} ${climbs.length===1?_('stigning','climb'):_('stigninger','climbs')}${lapN>1?' '+_('pr. omgang','per lap'):''}${hard?` · ${_('stejleste','steepest')} ${Math.round(hard.max)} % ${_('ved km','at km')} ${fmtKm(hard.a)}`:''}${ds&&!isPast(r)?`<br>${_('＋ = nøglesituation · 🏷 = frempind-strimlen','＋ = key moment · 🏷 = stem sticker')}`:''}</p>
+    ${climbs.length ? `<div class="small" style="font-weight:700;margin-bottom:4px">⛰️ ${_('Stigninger','Climbs')}${lapN>1?` – ${_('hver omgang','every lap')} (${lapN}×)`:''}</div>${climbs.map(c=>`<div class="insrow"><span class="stemkm">km ${fmtKm(c.a)}</span><span class="grow">${climbLabel(c)}<span class="small muted"> · +${c.gain} hm</span></span>${add(lapN>1 ? c.a + (lapN-1)*(rt.d.at(-1)/lapN) : c.a, 'Bakke', `${fmtKm(c.len)} km à ${pctFmt(c.avg)} %, max ${Math.round(c.max)} %${lapN>1?' – sidste omgang':''}`, `Bakke ${pctFmt(c.avg)} %`)}</div>`).join('')}` : `<p class="small muted">⛰️ ${_('Ingen markante stigninger på ruten.','No significant climbs on the route.')}</p>`}
     ${turns.length ? `<div class="small" style="font-weight:700;margin:12px 0 4px">↪️ ${_('Skarpe sving – sidste 10 km','Sharp turns – last 10 km')}</div>${turns.map(t=>`<div class="insrow"><span class="stemkm">km ${fmtKm(t.x)}</span><span class="grow">${t.right?'↱':'↰'} ${turnLabel(t)}</span>${add(t.x, 'Teknisk sving', `${t.angle}° ${t.right?'højresving':'venstresving'} ${t.toGo} m før mål`, `Sving ${t.right?'højre':'venstre'}`)}</div>`).join('')}` : ''}
     <div class="small" style="font-weight:700;margin:14px 0 6px">🏁 ${_('Kend finalen – sidste 5 km','Know the finale – last 5 km')}</div>
     <div class="finmap" data-race="${r.id}"></div>
@@ -3082,7 +3101,7 @@ function raceHead(r, backHref, backLabel){
     <a class="back" href="${backHref}">‹ ${backLabel}</a>
     <div class="row" style="margin-top:10px">${countdown(r)}${r.home?'<span class="tag red">Hjemmeløb</span>':''}</div>
     <h1>${esc(r.name)}</h1>
-    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.startTime?`<span>🕙 ${_('kl. ','')}${esc(r.startTime)}</span>`:''}${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}${r.link?`<span><a href="${esc(r.link)}" target="_blank" rel="noopener" style="color:inherit">🔗 ${_('Tilmelding','Registration')} ↗</a></span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
+    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.startTime?`<span>🕙 ${_('kl. ','')}${esc(r.startTime)}</span>`:''}${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${kmNum(r.distance)!=null ? fmtKm(kmNum(r.distance)) : esc(r.distance)} km</span>`:''}${r.link?`<span><a href="${esc(r.link)}" target="_blank" rel="noopener" style="color:inherit">🔗 ${_('Tilmelding','Registration')} ↗</a></span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
     ${r.dateNote?`<div class="small" style="color:#ffd200;margin-top:6px">${esc(r.dateNote)}</div>`:''}
     ${elevSvg(r)}
     ${S.routes[r.id] ? `<div class="windhead" data-wind="${r.id}" data-wv="head"></div>` : ''}
@@ -3234,7 +3253,7 @@ function dsBriefEdit(r){
   <div class="card"><div class="kicker" style="color:var(--red)">Stamdata</div>
     <label class="lbl">Navn</label><input type="text" data-doc="${R}" data-f="name" value="${esc(r.name)}">
     <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Dato</label><input type="date" data-doc="${R}" data-f="date" value="${esc(r.date)}"></div><div class="grow"><label class="lbl">Slutdato <small>(etape)</small></label><input type="date" data-doc="${R}" data-f="endDate" value="${esc(r.endDate)}"></div></div>
-    <div class="row" style="gap:8px"><div style="width:110px"><label class="lbl">Distance <small>(km)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="distance" value="${esc(r.distance)}" placeholder="fx 112"></div>
+    <div class="row" style="gap:8px"><div style="width:110px"><label class="lbl">Distance <small>(km)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="distance" value="${esc(r.distance)}" placeholder="fx 112"></div><div style="width:84px"><label class="lbl">Omgange</label><input type="number" inputmode="numeric" min="1" max="20" data-doc="${R}" data-f="laps" value="${esc(r.laps||1)}"></div>
     <div class="grow"><label class="lbl">Sted</label><input type="text" data-doc="${R}" data-f="location" value="${esc(r.location)}"></div></div>
     <label class="lbl">Link til tilmelding <small>(fx Sportstiming)</small></label><input type="text" inputmode="url" data-doc="${R}" data-f="link" value="${esc(r.link)}" placeholder="https://www.sportstiming.dk/event/…">
     <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Starttid</label><input type="time" data-doc="${R}" data-f="startTime" value="${esc(r.startTime)}"></div>
@@ -3652,7 +3671,7 @@ function demoOps(){
     'odder-2026':{dsLearn:[{id:'d2',text:'Når vi kører samlet og modigt, er vi med i kampen om sejren – sådan vil vi køre alle hjemmeløb.',ts:0,by:'DS'}],goal:'Vind vores hjemmeløb – kør offensivt fra start.',roles:[{riderId:'r-mads',task:'Køre finale',note:'angreb på sidste stigning'},{riderId:'r-mathias',task:'Køre finale',note:'plan B ved spurt'},{riderId:'r-nikolaj',task:'Dække udbrud'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'6',type:'Bakke',text:'Stigningen ud af byen – her deles feltet'},{km:'48',type:'Sidevind',text:'Kystvejen – vind fra vest'},{km:'96',type:'Finale',text:'Sidste stigning 2 km fra mål'}],planInitiative:'Hårdt tempo fra start på stigningen – vi gør løbet svært.',planWait:'Nikolaj dækker – vi lukker ikke selv huller til små udbrud.',planFinale:'Mads angriber på sidste stigning, Mathias sidder på hjul og spurter hvis det samles.',teamResult:'2. plads',bestPlace:2,followedPlan:'Ja',evalNotes:'Mads’ angreb sad lige i skabet – slået i spurten af en på hjul. Holdet kørte samlet og modigt. Stolt af den indsats på hjemmebane!'},
     'himmelfart-2026':{goal:'Top 10 i klassementet med én rytter – og vi lærer at restituere mellem etaperne.',roles:[{riderId:'r-mads',task:'Køre finale',note:'klassementsrytter'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'',type:'Bakke',text:'Etape 3 – bakkerne afgør klassementet'}],planInitiative:'Vi kører defensivt på etape 1–2 og angriber på etape 3.',planWait:'Ingen spildte kræfter i sprinterne.',planFinale:'Alle hjælper Mads på bakkeetapen.',teamResult:'4. plads på etape 3',bestPlace:4,followedPlan:'Ja',evalNotes:'Rigtig god holdindsats på bakkeetapen. Restitutionen mellem etaperne var bedre end sidste år.'},
     'bording-2026':{goal:'Én i top 10 – vi vil være aktive fra start.',freeRace:true,keySituations:[{km:'',type:'Sidevind',text:'Åbent stykke efter første runde'}],planInitiative:'Vi skal være med i første udbrud.',planWait:'',planFinale:'Den der føler sig stærkest kører finalen.',teamResult:'19. plads',bestPlace:19,followedPlan:'Nej',evalNotes:'Vi missede splittet i sidevinden og kørte hver for sig resten af løbet. Planen holdt ikke – positionering før sidevind skal trænes.'},
-    'odder-2027':{goal:'Hjemmebane: vi kører offensivt og vil have én på podiet.',roles:[{riderId:'r-mads',task:'Køre finale',note:'angreb på bakken ved km 18,8 på sidste omgang'},{riderId:'r-christian',task:'Lead-out',note:'ud af sidste sving 780 m før mål'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før bakken ved km 5,9'},{riderId:'r-nikolaj',task:'Dække udbrud'}],keySituations:[{km:'5,9',type:'Bakke',text:'Den stejleste bakke: 700 m à 6 %, max 8 % – vær i top 15 ved foden'},{km:'18,8',type:'Bakke',text:'600 m à 4 % – her strækkes feltet på hver omgang'},{km:'20,3',type:'Teknisk sving',text:'90° venstre lige efter bakken – placér dig før svinget'},{km:'25,5',type:'Finale',text:'Sidste sving 780 m før mål, 90° venstre – ud af svinget i top 5'}],stem:[{km:'5,9',text:'Bakke 6 %'},{km:'18,8',text:'Bakke – hold kontakten'},{km:'20,3',text:'Sving venstre'},{km:'25,5',text:'Sidste sving – top 5'}],planInitiative:'Hårdt op ad bakken ved km 5,9 på første omgang – vi gør løbet svært fra start.',planWait:'Nikolaj dækker tidlige udbrud. Vi lukker ikke selv huller før sidste omgang.',planFinale:'Mads angriber på bakken ved km 18,8 på sidste omgang. Bliver det samlet, trækker Christian op til sidste sving.'},
+    'odder-2027':{goal:'Hjemmebane: vi kører offensivt og vil have én på podiet.',roles:[{riderId:'r-mads',task:'Køre finale',note:'angreb på bakken ved km 97,7 (sidste omgang)'},{riderId:'r-christian',task:'Lead-out',note:'ud af sidste sving 780 m før mål'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før bakken ved km 5,9 på hver omgang'},{riderId:'r-nikolaj',task:'Dække udbrud'}],keySituations:[{km:'5,9',type:'Bakke',text:'Første gang op ad den stejleste bakke: 700 m à 6 %, max 8 % – vær i top 15 ved foden'},{km:'84,8',type:'Bakke',text:'Sidste gang op ad den stejle bakke – her bliver feltet for alvor delt'},{km:'97,7',type:'Bakke',text:'600 m à 4 % på sidste omgang – Mads angriber'},{km:'104,4',type:'Finale',text:'Sidste sving 780 m før mål, 90° venstre – ud af svinget i top 5'}],stem:[{km:'5,9',text:'Bakke 6 % – top 15'},{km:'84,8',text:'Sidste gang op – kør!'},{km:'97,7',text:'Bakke – Mads angriber'},{km:'104,4',text:'Sidste sving – top 5'}],planInitiative:'Hårdt op ad bakken ved km 5,9 på første omgang – vi gør løbet svært fra start.',planWait:'Nikolaj dækker tidlige udbrud. Vi lukker ikke selv huller før sidste omgang.',planFinale:'Mads angriber på bakken ved km 97,7. Bliver det samlet, trækker Christian op til sidste sving 780 m før mål.'},
     'meldgaard-2027':{goal:'Sæsonstart: alle kører i front, vi lærer at kommunikere og Jens Christian får en spurtchance.',roles:[{riderId:'r-christian',task:'Lead-out',note:'Jens Christian på hjul fra 1 km'},{riderId:'r-hjalte',task:'Gå med i udbrud'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før sidevind'},{riderId:'r-nikolaj',task:'Dække udbrud'}],keySituations:[{km:'25',type:'Sidevind',text:'Åbent land – vær i top 20 før svinget mod vest'},{km:'60',type:'Fødezone',text:'Spis og drik – også selvom du ikke er sulten'},{km:'85',type:'Smal vej',text:'Ind mod finalen – positionér dig før'},{km:'98',type:'Finale',text:'Sidste sving 600 m før mål'}],planInitiative:'Vi er aktive i sidevinden ved km 25 – Holger og Nikolaj sørger for at vi er foran.',planWait:'Ingen jagt før km 80 – lad udbruddet gå hvis Hjalte er med.',planFinale:'Toget samles ved 3 km: Holger → Nikolaj → Christian → Jens Christian. Mathias fri rolle.'},
     'ordrup-2027':{goal:'Top 10 med mindst én rytter – og vi lærer ruten til næste år.'}
   };
@@ -3664,7 +3683,7 @@ function demoOps(){
   };
   const B = remap(briefs), P = remap(pool);
   const tp = 'teams/'+DEMO_TEAM; const ops = [{path:tp, data:{name:DEMO_NAME, season:'2027', demo:true}}];
-  const DR = demoRoute(), OR = odderRoute(); races.forEach(r=>{ if(r.id==='meldgaard-2027'){ r.distance='98'; r.gain=DR.gain; r.startTime='10:30' } if(r.id==='odder-2027'){ r.distance=String(OR.dist); r.gain=OR.gain; r.startTime='13:00'; r.location='Odder'; r.info='Hjemmeløbet på den rigtige rute. GPX’en er én omgang på 26,3 km – km-tallene gælder på hver omgang. Husk frivillig-tjansen dagen før.' } });
+  const DR = demoRoute(), OR = odderRoute(); races.forEach(r=>{ if(r.id==='meldgaard-2027'){ r.distance='98'; r.gain=DR.gain; r.startTime='10:30' } if(r.id==='odder-2027'){ r.laps=4; r.distance=String(+(OR.dist*4).toFixed(1)); r.gain=OR.gain*4; r.startTime='13:00'; r.location='Odder'; r.info='Hjemmeløbet på den rigtige rute: 4 omgange à 26,3 km. Husk frivillig-tjansen dagen før.' } });
   riders.forEach(r=>ops.push({path:`${tp}/riders/${r.id}`,data:r}));
   races.forEach(r=>ops.push({path:`${tp}/races/${r.id}`,data:r}));
   Object.entries(B).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
@@ -3828,7 +3847,7 @@ async function render(reload=true){
   const [path, qs] = (location.hash.slice(1)||'/').split('?'); const q = new URLSearchParams(qs||'');
   const p = path.split('/').filter(Boolean).map(decodeURIComponent);
   let html;
-  try{ html = await routeView(p, q, reload) }
+  try{ if(!reload && S.routesRaw) syncRoutes(); html = await routeView(p, q, reload) }
   catch(e){ console.error(e); html = `${plainTop()}<div class="wrap"><div class="card" style="margin-top:20px"><h3>Noget gik galt</h3><p class="small muted">${esc(fbMsg(e))}</p><a class="btn" href="#/">Til forsiden</a></div></div>` }
   if(my !== rendering || html==='') return;
   applyTheme(ctx && !ctx.demo ? S.team?.colors : null);
@@ -3847,6 +3866,8 @@ window.addEventListener('hashchange', ()=>render(true));
 /* ===================== Events ===================== */
 document.addEventListener('change', async e=>{
   const el = e.target;
+  if(el.dataset?.f==='laps' && el.dataset.doc){ const id = el.dataset.doc.split('|')[1]; await flushAll(); const raw = S.routesRaw?.[id]; const n = Math.max(1, Math.min(20, parseInt(el.value)||1));
+    await saveNow('races', id, raw ? {laps:n, distance:String(+(raw.dist*n).toFixed(1)), gain:Math.round((raw.gain||0)*n)||null} : {laps:n}); render(false); return }
   if(el.dataset?.stem!==undefined && el.dataset.k==='km'){ const id=el.dataset.doc.split('|')[1]; await flushAll(); const cur=docObj('briefs',id).stem||[]; const it=cur[+el.dataset.stem]; const a2=stemSort(cur); if(a2.every((x,i)=>x===cur[i])) return; await saveNow('briefs',id,{stem:a2}); await render(false); const j=a2.indexOf(it); setTimeout(()=>document.querySelector(`[data-stem="${j}"][data-k="text"]`)?.focus(),20); return }
   if(el.dataset?.ride){ const raceId = el.dataset.ride, f = el.files?.[0]; el.value = ''; if(!f) return;
     try{ toast(_('Læser din tur…','Reading your ride…'));
@@ -3862,8 +3883,9 @@ document.addEventListener('change', async e=>{
     toast('Læser ruten…');
     const rt = parseGPX(await f.text());
     const data = {...rt, fileName:f.name, uploadedAt:Date.now()};
-    await D.batch([{path:`${tpath()}/routes/${raceId}`, data, replace:true}]); S.routes[raceId] = {id:raceId, ...data};
-    await saveNow('races', raceId, {distance:String(rt.dist), gain:rt.gain||null});
+    await D.batch([{path:`${tpath()}/routes/${raceId}`, data, replace:true}]); S.routesRaw ||= {}; S.routesRaw[raceId] = {id:raceId, ...data}; delete S.routes[raceId]; syncRoutes();
+    const lapsN = Math.max(1, parseInt(race(raceId)?.laps)||1);
+    await saveNow('races', raceId, {distance:String(+(rt.dist*lapsN).toFixed(1)), gain:Math.round((rt.gain||0)*lapsN)||null});
     logAct('Uploadede GPX-rute', {target:race(raceId)?.name, detail:`${fmtKm(rt.dist)} km · ${rt.gain} hm`});
     toast(`📍 Rute indlæst: ${fmtKm(rt.dist)} km · ↗ ${rt.gain} hm`); render(false);
   }catch(err){ console.error(err); toast(err.message || 'Kunne ikke læse filen'); }
@@ -4043,7 +4065,7 @@ document.addEventListener('click', async e=>{
     case 'maptoggle': ui.mapOpen[id] = !ui.mapOpen[id]; if(!ui.mapOpen[id]) delete ui.mapFocus[id]; render(false); break;
     case 'ksfocus': ui.mapOpen[id] = true; ui.mapFocus[id] = v; await render(false); document.querySelector(`.routemap[data-race="${id}"]`)?.scrollIntoView({behavior:'smooth', block:'center'}); break;
     case 'delroute': { if(!await confirmBox('Fjern ruten?','GPX-ruten fjernes fra løbet. Nøglesituationerne bliver liggende.','Fjern')) break;
-      await D.del(`${tpath()}/routes/${id}`); delete S.routes[id]; await saveNow('races', id, {gain:null}); logAct('Fjernede GPX-rute', {target:race(id)?.name}); toast('Ruten er fjernet'); render(false); break }
+      await D.del(`${tpath()}/routes/${id}`); delete S.routes[id]; if(S.routesRaw) delete S.routesRaw[id]; await saveNow('races', id, {gain:null}); logAct('Fjernede GPX-rute', {target:race(id)?.name}); toast('Ruten er fjernet'); render(false); break }
     case 'like': { const sg=S.sugg.find(x=>x.id===id); const f='like_'+ctx.riderId; const on = sg[f]!==true; sg[f] = on ? true : null; await D.set(`${tpath()}/suggestions/${id}`, {[f]: on ? true : null}); render(false); break }
     case 'delsugg': { if(!await confirmBox('Slet dit forslag?','Forslaget fjernes for hele holdet.','Slet')) break; await D.del(`${tpath()}/suggestions/${id}`); S.sugg = S.sugg.filter(x=>x.id!==id); render(false); break }
     case 'sugadd': { const sg=S.sugg.find(x=>x.id===id); const o=docObj('briefs',sg.raceId); const a=[...(o.keySituations||[])];

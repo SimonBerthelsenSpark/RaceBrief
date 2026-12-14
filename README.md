@@ -126,3 +126,7 @@ Har løbet en GPX-rute, viser løbssiden links til Google Street View ved 1 km, 
 ## Demo: Kvickly Odder Løb 2027 på den rigtige rute
 
 Demo-løbet `odder-2027` bruger den rigtige GPX for Kvickly Odder Løbet (én omgang, 26,3 km, 301 hm, fra Ride with GPS) indlejret som `ODDER_GPX`. Oplægget har nøglesituationer og frempind-strimmel på de rigtige steder, og Street View-knapperne viser den rigtige finale.
+
+## Omgange (rundstrækning)
+
+Løb på en rundstrækning: DS uploader én omgang (GPX) og skriver antal under *Omgange* i stamdata. Ruten gemmes som én omgang (`routes`), og appen ganger den op (`lapRoute`/`syncRoutes`), så distance, højdemeter, profil, vind, sving, Street View og frempind passer til hele løbet. Stigninger vises pr. omgang. Demo-løbet Kvickly Odder Løb 2027 kører 4 × 26,3 km.
