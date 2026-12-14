@@ -244,6 +244,8 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 #printarea{display:none}
 @media print{
   body.printing > *:not(#printarea){display:none !important}
+  body.printing{background:#fff !important}
+  html,body.printing{height:auto !important;overflow:visible !important}
   body.printing #printarea{display:block}
   #printarea .strips{display:flex;flex-wrap:wrap;gap:4mm;align-items:flex-start}
   #printarea .strip{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -1225,6 +1227,7 @@ Træk hertil => Drag here
 Størrelse => Size
 Antal => Copies
 🖨 Print strimler => 🖨 Print strips
+(valgfri) => (optional)
 ## demo
 Landsholdet U19 (demo) => National team U19 (demo)
 Nations Cup juniorer (eksempel) => Nations Cup juniors (example)
@@ -1820,7 +1823,7 @@ async function addAtKm(raceId, km){
 }
 async function ksModal(title, sub, km, okLabel){
   const m = await modal(`<h2>${title}</h2><p class="muted small">${sub}</p>
-    <label class="lbl">Type</label><div class="chips" id="sgt">${KS_TYPES.map(([e,t],i)=>`<button type="button" class="chip ${i===0?'on':''}" data-t="${t}" onclick="this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));this.classList.add('on')">${e} ${t}</button>`).join('')}</div>
+    <label class="lbl">Type <small>(valgfri)</small></label><div class="chips" id="sgt">${KS_TYPES.map(([e,t],i)=>`<button type="button" class="chip" data-t="${t}" onclick="const on=this.classList.contains('on');this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));if(!on)this.classList.add('on')">${e} ${t}</button>`).join('')}</div>
     <div class="row" style="gap:8px"><div style="width:90px"><label class="lbl">Km</label><input type="text" inputmode="decimal" id="sgk" value="${esc(km||'')}" placeholder="fx 42"></div><div class="grow"><label class="lbl">Hvad sker der?</label><input type="text" id="sgx" placeholder="fx Kort, stejl stigning efter byskiltet"></div></div>
     <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">${okLabel}</button></div>`);
   if(!m) return null; const text = m.querySelector('#sgx').value.trim(); if(!text){ toast('Skriv hvad der sker'); return null }
@@ -2435,9 +2438,9 @@ const kmNum = k => { const n = Number(String(k??'').replace(',','.')); return St
 const stemSort = a => [...a].sort((x,y)=>(kmNum(x.km)??1e9)-(kmNum(y.km)??1e9));
 function stemSrc(r){
   const b = brief(r.id); const out = [];
-  (b.keySituations||[]).forEach(k=>{ if(k.km!=='' && k.km!=null || k.text) out.push({km:String(k.km??''), text:k.type || (k.text||'').split(/[–,.]/)[0].trim().slice(0,28), long:k.text||''}) });
+  (b.keySituations||[]).forEach(k=>{ if(k.km!=='' && k.km!=null || k.text) { const t=(k.text||'').trim(); out.push({km:String(k.km??''), text: t && t.length<=24 ? t : (k.type || t.split(/[–,.]/)[0].trim().slice(0,28)), long:t}) } });
   const dist = kmNum(r.distance); if(dist) out.push({km:String(dist), text:_('Mål','Finish'), long:''});
-  return out;
+  return stemSort(out);
 }
 function stemCard(r){
   const b = brief(r.id); const st = b.stem||[]; const src = stemSrc(r);
@@ -2468,8 +2471,11 @@ function stemPrint(r){
   const st = brief(r.id).stem||[]; const n = ui.stemN?.[r.id] ?? Math.max(1, parts(r).yes.length||1); const sz = ui.stemSz||'m';
   let el = document.getElementById('printarea'); if(!el){ el = document.createElement('div'); el.id='printarea'; document.body.appendChild(el) }
   el.innerHTML = `<div class="strips">${Array.from({length:n},()=>stemStrip(r, st, sz)).join('')}</div>`;
-  document.body.classList.add('printing'); const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done) };
-  window.addEventListener('afterprint', done); setTimeout(()=>window.print(), 60);
+  document.body.classList.add('printing');
+  // Mobil-browsere (iOS/Android) sender 'afterprint' før siden er tegnet til print – så print-tilstanden bliver liggende, til man forlader siden.
+  const off = () => { document.body.classList.remove('printing'); el.innerHTML=''; window.removeEventListener('hashchange', off) };
+  window.addEventListener('hashchange', off);
+  setTimeout(()=>window.print(), 120);
 }
 document.addEventListener('dragstart', e=>{ const d = e.target.closest?.('[data-stemdrag]'); if(!d) return; e.dataTransfer.setData('text/plain', d.dataset.stemdrag); e.dataTransfer.effectAllowed='copy' });
 document.addEventListener('dragover', e=>{ const z = e.target.closest?.('[data-stemdrop]'); if(!z) return; e.preventDefault(); z.classList.add('over') });
