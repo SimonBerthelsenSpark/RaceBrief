@@ -106,3 +106,7 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 ## DCU-løbskalender
 
 `dcu-kalender.json` er et udtræk af DCU's løbskalender (Sportstiming, sæson 2027, hentet 14.12.2026 fra PDF-udskrifter af kalenderen). DS åbner *📅 Vælg løb fra DCU-kalenderen*, filtrerer (kun Danmark / kun landevej / motionsløb), sætter flueben og trykker *Tilføj*. Løbene oprettes som danske løb med `dcuId` og `link` (tilmelding). Løb, der allerede er tilføjet, er markeret. Listen opdateres ved at erstatte JSON-filen.
+
+## Frempind-strimmel
+
+Under *Oplæg* kan DS trække nøglesituationer (og målet) over på en strimmel, rette teksterne (fx "Sprint points") og printe én strimmel pr. rytter (46 mm brede, S/M/L) til at tape på frempinden. Gemmes som `stem` på oplægget (`briefs`).

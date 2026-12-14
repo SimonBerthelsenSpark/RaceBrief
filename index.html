@@ -225,6 +225,30 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 .switch i{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
 .switch.on{background:var(--green)} .switch.on i{left:27px}
 .going.unk{border:2px solid #ffd200}
+.stemgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:560px){.stemgrid{grid-template-columns:1fr}}
+.stemsrc{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px;border:1px solid #e4e0d6;border-radius:12px;margin-bottom:6px;background:#fff;cursor:grab;font-size:14px}
+.stemsrc.used{opacity:.45}.stemkm{font:800 italic 17px/1 var(--cond);color:var(--red);min-width:52px}
+.stemdrop{border:2px dashed #d8d3c6;border-radius:14px;padding:10px;min-height:120px;transition:background .15s,border-color .15s}
+.stemdrop.over{background:#fff4f3;border-color:var(--red)}
+.stemrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}.stemrow input{margin:0;padding:8px 10px;font-size:14px}.stemrow .stemkmin{width:64px;flex:none}
+.stemempty{color:#a7a294;text-align:center;padding:22px 0;font-size:14px}
+.stemprev{margin-top:14px;display:flex;justify-content:center;background:#efece5;border-radius:14px;padding:16px}
+.strip{width:46mm;background:#fff;color:#111;border:1px dashed #999;padding:3mm 3mm 4mm;font-family:var(--cond)}
+.strip .sth{font:600 9pt/1.2 var(--font,Inter),sans-serif;color:#666;border-bottom:1px solid #ccc;padding-bottom:1.5mm;margin-bottom:2mm}
+.strip .stl{display:flex;flex-direction:column;padding:1.5mm 0;border-bottom:1px solid #eee}.strip .stl:last-child{border-bottom:0}
+.strip .stl b{font-weight:800;font-style:italic;color:#d71920;line-height:1}.strip .stl span{font-weight:700;line-height:1.05;text-transform:uppercase}
+.strip.sz-s .stl b{font-size:16pt}.strip.sz-s .stl span{font-size:12pt}
+.strip.sz-m .stl b{font-size:21pt}.strip.sz-m .stl span{font-size:15pt}
+.strip.sz-l .stl b{font-size:27pt}.strip.sz-l .stl span{font-size:19pt}
+#printarea{display:none}
+@media print{
+  body.printing > *:not(#printarea){display:none !important}
+  body.printing #printarea{display:block}
+  #printarea .strips{display:flex;flex-wrap:wrap;gap:4mm;align-items:flex-start}
+  #printarea .strip{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:10mm}
+}
 .dcurow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#eee);cursor:pointer}
 .dcurow:last-child{border-bottom:0}.dcurow input{width:22px;height:22px;flex:none;accent-color:var(--red)}
 .dcurow.have{opacity:.6}.dcud{width:38px;flex:none;text-align:center;line-height:1}.dcud b{display:block;font-family:var(--cond);font-size:22px}.dcud small{font-size:11px;color:var(--muted);text-transform:uppercase}
@@ -1191,6 +1215,16 @@ Link til tilmelding => Registration link
 , og skift hold øverst på hans side. => , and switch team at the top of his page.
 Åbn landsholdet som DS › => Open the national team as DS ›
 ⇄ 2 hold => ⇄ 2 teams
+🏷 Frempind-strimmel => 🏷 Stem sticker
+Træk situationer fra ruten over på strimlen – eller tryk ＋. Ret teksten (fx “Sprint points”), og print strimler til at tape på frempinden. => Drag situations from the route onto the strip – or tap ＋. Edit the text (e.g. “Sprint points”) and print strips to tape on the stem.
+Fra ruten => From the route
+På frempinden => On the stem
+Ingen nøglesituationer endnu. => No key situations yet.
+Træk hertil => Drag here
++ Egen linje => + Own line
+Størrelse => Size
+Antal => Copies
+🖨 Print strimler => 🖨 Print strips
 ## demo
 Landsholdet U19 (demo) => National team U19 (demo)
 Nations Cup juniorer (eksempel) => Nations Cup juniors (example)
@@ -2394,6 +2428,62 @@ async function vDcu(){
   <div class="dcubar ${sel.size?'show':''}"><button class="btn red block" data-act="dcuimport">${_('Tilføj','Add')} ${sel.size} ${sel.size===1?_('løb','race'):_('løb','races')}</button></div>${foot()}`;
 }
 
+
+/* ===================== Frempind-strimmel (stem sticker) ===================== */
+// DS trækker nøglesituationer (km + kort tekst) over på en liste, der printes som strimler til at tape på frempinden.
+const kmNum = k => { const n = Number(String(k??'').replace(',','.')); return String(k??'').trim()!=='' && isFinite(n) ? n : null };
+const stemSort = a => [...a].sort((x,y)=>(kmNum(x.km)??1e9)-(kmNum(y.km)??1e9));
+function stemSrc(r){
+  const b = brief(r.id); const out = [];
+  (b.keySituations||[]).forEach(k=>{ if(k.km!=='' && k.km!=null || k.text) out.push({km:String(k.km??''), text:k.type || (k.text||'').split(/[–,.]/)[0].trim().slice(0,28), long:k.text||''}) });
+  const dist = kmNum(r.distance); if(dist) out.push({km:String(dist), text:_('Mål','Finish'), long:''});
+  return out;
+}
+function stemCard(r){
+  const b = brief(r.id); const st = b.stem||[]; const src = stemSrc(r);
+  const used = k => st.some(x=>String(x.km)===String(k.km) && x.text===k.text);
+  const n = ui.stemN?.[r.id] ?? Math.max(1, parts(r).yes.length||1); const sz = ui.stemSz||'m';
+  return `<div class="card"><div class="kicker" style="color:var(--red)">🏷 Frempind-strimmel</div>
+    <p class="hint" style="margin-top:6px">Træk situationer fra ruten over på strimlen – eller tryk ＋. Ret teksten (fx “Sprint points”), og print strimler til at tape på frempinden.</p>
+    <div class="stemgrid">
+      <div><div class="small muted" style="font-weight:700;margin-bottom:6px">Fra ruten</div>
+        ${src.map((k,i)=>`<div class="stemsrc ${used(k)?'used':''}" draggable="true" data-stemdrag="${esc(JSON.stringify({km:k.km,text:k.text}))}"><span class="stemkm">${k.km?'km '+esc(k.km):'—'}</span><span class="grow" style="min-width:0">${esc(k.text)}</span><button class="iconbtn" data-act="stemadd" data-id="${r.id}" data-v="${esc(JSON.stringify({km:k.km,text:k.text}))}" aria-label="Tilføj">＋</button></div>`).join('') || `<div class="small muted">Ingen nøglesituationer endnu.</div>`}
+      </div>
+      <div class="stemdrop" data-stemdrop="${r.id}"><div class="small muted" style="font-weight:700;margin-bottom:6px">På frempinden</div>
+        ${st.map((x,i)=>`<div class="stemrow"><input type="text" inputmode="decimal" class="stemkmin" data-stem="${i}" data-k="km" data-doc="briefs|${r.id}" value="${esc(x.km)}" placeholder="km"><input type="text" data-stem="${i}" data-k="text" data-doc="briefs|${r.id}" value="${esc(x.text)}" placeholder="Tekst"><button class="x" data-act="stemdel" data-id="${r.id}" data-i="${i}" aria-label="Fjern">×</button></div>`).join('') || `<div class="stemempty">Træk hertil</div>`}
+        <button class="btn ghost sm" style="margin-top:8px" data-act="stemadd" data-id="${r.id}" data-v='{"km":"","text":""}'>+ Egen linje</button>
+      </div>
+    </div>
+    ${st.length ? `<div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
+      <div class="row" style="gap:6px;flex:none"><span class="small muted">Størrelse</span><div class="seg" style="flex:none">${[['s','S'],['m','M'],['l','L']].map(([k,l])=>`<button class="${sz===k?'on ja':''}" data-act="stemsz" data-v="${k}">${l}</button>`).join('')}</div></div>
+      <div class="row" style="gap:6px;flex:none"><span class="small muted">Antal</span><div class="row" style="gap:4px;flex:none"><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="-1">−</button><b style="min-width:24px;text-align:center">${n}</b><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="1">＋</button></div></div>
+      <button class="btn red grow" data-act="stemprint" data-id="${r.id}">🖨 Print strimler</button></div>
+      <div class="stemprev">${stemStrip(r, st, sz)}</div>` : ''}
+  </div>`;
+}
+function stemStrip(r, st, sz){
+  return `<div class="strip sz-${sz}"><div class="sth">${esc(r.name)}${r.date?` · ${fmt(r.date,{day:'numeric',month:'short'})}`:''}</div>${stemSort(st).filter(x=>x.km||x.text).map(x=>`<div class="stl"><b>${x.km?`KM ${esc(x.km)}`:''}</b><span>${esc(x.text)}</span></div>`).join('')}</div>`;
+}
+function stemPrint(r){
+  const st = brief(r.id).stem||[]; const n = ui.stemN?.[r.id] ?? Math.max(1, parts(r).yes.length||1); const sz = ui.stemSz||'m';
+  let el = document.getElementById('printarea'); if(!el){ el = document.createElement('div'); el.id='printarea'; document.body.appendChild(el) }
+  el.innerHTML = `<div class="strips">${Array.from({length:n},()=>stemStrip(r, st, sz)).join('')}</div>`;
+  document.body.classList.add('printing'); const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done) };
+  window.addEventListener('afterprint', done); setTimeout(()=>window.print(), 60);
+}
+document.addEventListener('dragstart', e=>{ const d = e.target.closest?.('[data-stemdrag]'); if(!d) return; e.dataTransfer.setData('text/plain', d.dataset.stemdrag); e.dataTransfer.effectAllowed='copy' });
+document.addEventListener('dragover', e=>{ const z = e.target.closest?.('[data-stemdrop]'); if(!z) return; e.preventDefault(); z.classList.add('over') });
+document.addEventListener('dragleave', e=>{ const z = e.target.closest?.('[data-stemdrop]'); if(z && !z.contains(e.relatedTarget)) z.classList.remove('over') });
+document.addEventListener('drop', async e=>{ const z = e.target.closest?.('[data-stemdrop]'); if(!z) return; e.preventDefault(); z.classList.remove('over');
+  try{ const it = JSON.parse(e.dataTransfer.getData('text/plain')); await stemAdd(z.dataset.stemdrop, it) }catch{} });
+async function stemAdd(raceId, it){
+  const o = docObj('briefs', raceId); const a = [...(o.stem||[])];
+  if(it.text && a.some(x=>String(x.km)===String(it.km) && x.text===it.text)){ toast(_('Står allerede på strimlen','Already on the strip')); return }
+  a.push({km:String(it.km??''), text:it.text||''}); const sorted = (it.km||it.text) ? stemSort(a) : a;
+  await saveNow('briefs', raceId, {stem:sorted}); render(false);
+  if(!it.km && !it.text) setTimeout(()=>{ document.querySelector(`[data-stem="${sorted.length-1}"][data-k="km"]`)?.focus() },30);
+}
+
 /* ===================== Layout ===================== */
 function topbar(){
   let pill = '';
@@ -2858,6 +2948,7 @@ function dsBriefEdit(r){
     <label class="lbl">✋ Hvornår venter vi?</label><textarea data-doc="${Db}" data-f="planWait" placeholder="fx Ingen jagt på tidlige udbrud før fødezonen…">${esc(b.planWait)}</textarea>
     <label class="lbl">🏁 Hvordan kører vi finalen?</label><textarea data-doc="${Db}" data-f="planFinale" placeholder="fx Toget samles 3 km fra mål…">${esc(b.planFinale)}</textarea>
   </div>
+  ${stemCard(r)}
   <div class="card"><label class="lbl" style="margin-top:0">Om løbet <small>(info til rytterne)</small></label><textarea data-doc="${R}" data-f="info" placeholder="Praktisk: mødetid, parkering, fødezone…">${esc(r.info)}</textarea></div>
   <button class="btn ghost block" data-act="preview" data-id="${r.id}">👀 Se oplægget som rytter</button>`;
 }
@@ -3400,6 +3491,7 @@ window.addEventListener('hashchange', ()=>render(true));
 /* ===================== Events ===================== */
 document.addEventListener('change', async e=>{
   const el = e.target;
+  if(el.dataset?.stem!==undefined && el.dataset.k==='km'){ const id=el.dataset.doc.split('|')[1]; await flushAll(); const cur=docObj('briefs',id).stem||[]; const it=cur[+el.dataset.stem]; const a2=stemSort(cur); if(a2.every((x,i)=>x===cur[i])) return; await saveNow('briefs',id,{stem:a2}); await render(false); const j=a2.indexOf(it); setTimeout(()=>document.querySelector(`[data-stem="${j}"][data-k="text"]`)?.focus(),20); return }
   if(el.dataset?.ride){ const raceId = el.dataset.ride, f = el.files?.[0]; el.value = ''; if(!f) return;
     try{ toast(_('Læser din tur…','Reading your ride…'));
       const ride = await readRideFile(f, S.routes[raceId]);
@@ -3431,6 +3523,7 @@ document.addEventListener('input', e=>{
   if(!el.dataset.doc) return;
   const [col,id]=el.dataset.doc.split('|');
   if(col==='races' && ['startTime','avgSpeed','date'].includes(el.dataset.f)){ clearTimeout(ui.wt); ui.wt = setTimeout(()=>{ if(WX[id]) WX[id].key = null; loadWind(id) }, 900) }
+  if(el.dataset.stem!==undefined){ const o=docObj(col,id); const a=[...(o.stem||[])]; a[+el.dataset.stem]={...a[+el.dataset.stem],[el.dataset.k]:el.value}; o.stem=a; queueSave(col,id,{stem:a}); const pv=el.closest('.card')?.querySelector('.stemprev'); const r0=race(id); if(pv&&r0) pv.innerHTML=stemStrip(r0,a,ui.stemSz||'m'); return }
   if(el.dataset.ks!==undefined){ const o=docObj(col,id); const a=[...(o.keySituations||[])]; a[+el.dataset.ks]={...a[+el.dataset.ks],[el.dataset.k]:el.value}; o.keySituations=a; queueSave(col,id,{keySituations:a}); return }
   if(el.dataset.role!==undefined){ const o=docObj(col,id); const a=[...(o.roles||[])]; a[+el.dataset.role]={...a[+el.dataset.role],[el.dataset.k]:el.value}; o.roles=a; queueSave(col,id,{roles:a}); return }
   if(el.dataset.f && el.tagName!=='BUTTON'){ const v = el.dataset.num!==undefined ? (el.value===''?'':Number(el.value)) : el.type==='number' && el.dataset.f==='bib' ? Number(el.value) : el.value; setField(col,id,el.dataset.f,v) }
@@ -3569,6 +3662,11 @@ document.addEventListener('click', async e=>{
       await D.batch(pick.map(x => ({path:`${tpath()}/races/${slug(x.name).slice(0,40)}-${x.date}`, data:{name:x.name, date:x.date, location:x.loc, kind:'dk', profile:[], dcuId:x.id, link:x.url}})));
       if(!ctx.demo) logAct('Importerede løb fra DCU-kalenderen', {detail:`${pick.length} løb`, target:pick.map(x=>x.name).join(', ').slice(0,200)});
       ui.dcuSel.clear(); toast(`📅 ${pick.length} ${_('løb tilføjet','races added')}`); location.hash = L.dHome(); render(true); break }
+    case 'stemadd': await stemAdd(id, JSON.parse(v)); break;
+    case 'stemdel': { const o=docObj('briefs',id); const a=[...(o.stem||[])]; a.splice(+b.dataset.i,1); await saveNow('briefs',id,{stem:a}); render(false); break }
+    case 'stemsz': ui.stemSz=v; render(false); break;
+    case 'stemn': { ui.stemN ||= {}; const cur = ui.stemN[id] ?? Math.max(1, parts(race(id)).yes.length||1); ui.stemN[id] = Math.min(12, Math.max(1, cur + Number(v))); render(false); break }
+    case 'stemprint': { const r0=race(id); await saveNow('briefs',id,{stem:stemSort(docObj('briefs',id).stem||[])}); stemPrint(r0); if(!ctx.demo) logAct('Printede frempind-strimler', {target:r0?.name}); break }
     case 'kind': { const r0=S.races.find(x=>x.id===id); await saveNow('races',id, v==='udtagelse' && !Array.isArray(r0?.selected) ? {kind:v, selected:S.riders.filter(x=>att(id,x.id)==='yes').map(x=>x.id)} : {kind:v}); render(false); break }
     case 'sel': { const r0=S.races.find(x=>x.id===id); const cur=hasSel(r0)?r0.selected:[]; const x=b.dataset.r; const on=!cur.includes(x);
       const next = on ? [...cur,x] : cur.filter(y=>y!==x); await saveNow('races',id,{selected:next});
