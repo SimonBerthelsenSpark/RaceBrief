@@ -2738,14 +2738,16 @@ function packCard(r){
 // Udgangspunkt efter dækbredde og belastning pr. hjul (kalibreret mod gængse beregnere). Vægten gemmes kun på telefonen.
 const TIRE_SURF = [['god', 'God asfalt', 1], ['slidt', 'Slidt asfalt', .96], ['brosten', 'Brosten', .88], ['grus', 'Grus', .82]];
 const TIRE_SETUP = [['tl', 'Tubeless', 1], ['latex', 'Latex/TPU-slange', 1.02], ['butyl', 'Butyl-slange', 1.04]];
-function tireCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem('rb_tire')||'{}') }catch{} return {kg:c.kg??'', bike:c.bike??8, w:c.w??28, rim:c.rim??21, setup:c.setup??'tl', hookless:!!c.hookless, surf:c.surf??'god', wet:c.wet} }
+function tireCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem('rb_tire')||'{}') }catch{} return {kg:c.kg??'', bike:c.bike??8, mw:c.mw??'', w:c.w??28, rim:c.rim??21, setup:c.setup??'tl', hookless:!!c.hookless, surf:c.surf??'god', wet:c.wet} }
 function tireSave(c){ try{ localStorage.setItem('rb_tire', JSON.stringify(c)) }catch{} }
 function tireCalc(c, wetAuto){
   const kg = Number(String(c.kg).replace(',','.')); if(!(kg>=30 && kg<=130)) return null;
-  const sys = kg + Number(c.bike||8), w = Number(c.w) + (Number(c.rim)-19)*0.4;  // fælgen gør dækket lidt bredere
-  const base = load => 69.6 * Math.pow(load, 0.35) / Math.pow(w, 1.2);
+  const mw = Number(String(c.mw).replace(',','.'));
+  const sys = kg + Number(c.bike||8), w = mw>=18 && mw<=60 ? mw : Number(c.w) + (Number(c.rim)-19)*0.4;  // målt bredde, ellers: fælgen gør dækket lidt bredere
+  // Kalibreret mod Silca (70 kg system, 31 mm målt, ny asfalt, tubeless, 48/52 → 4,65 / 4,80 bar)
+  const base = load => 71.1 * Math.pow(load, 0.397) / Math.pow(w, 1.2);
   const f = (TIRE_SURF.find(x=>x[0]===c.surf)||TIRE_SURF[0])[2] * (TIRE_SETUP.find(x=>x[0]===c.setup)||TIRE_SETUP[0])[2] * ((c.wet ?? wetAuto) ? .95 : 1);
-  let fr = base(sys*0.42)*f, re = base(sys*0.58)*f; let capped = false;
+  let fr = base(sys*0.48)*f, re = base(sys*0.52)*f; let capped = false;
   if(c.hookless && re > 5){ re = 5; capped = true } if(c.hookless && fr > 5){ fr = 5; capped = true }
   const r05 = v => Math.round(v*20)/20;
   return {fr:r05(fr), re:r05(re), frPsi:Math.round(fr*14.504), rePsi:Math.round(re*14.504), capped, w};
@@ -2759,6 +2761,7 @@ function tireHtml(r){
       <div class="grow"><label class="lbl">${_('Cykel + udstyr','Bike + gear')} <small>(kg)</small></label><input type="text" inputmode="decimal" id="tirebike" value="${esc(c.bike)}"></div></div>
     <label class="lbl">${_('Dækbredde','Tyre width')}</label><div class="chips">${chips('w', [[25,'25 mm'],[28,'28 mm'],[30,'30 mm'],[32,'32 mm']])}</div>
     <label class="lbl">${_('Fælg, indvendig bredde','Rim, internal width')}</label><div class="chips">${chips('rim', [[19,'19 mm'],[21,'21 mm'],[23,'23 mm'],[25,'25 mm']])}</div>
+    <label class="lbl">${_('Målt dækbredde','Measured tyre width')} <small>(mm, ${_('valgfri – bruges i stedet for dæk + fælg','optional – used instead of tyre + rim')})</small></label><input type="text" inputmode="decimal" id="tiremw" value="${esc(c.mw)}" placeholder="fx 30,5" style="max-width:140px">
     <label class="lbl">${_('Opsætning','Setup')}</label><div class="chips">${chips('setup', TIRE_SETUP.map(x=>[x[0], _(x[1], x[1]==='Butyl-slange'?'Butyl tube':x[1]==='Latex/TPU-slange'?'Latex/TPU tube':x[1])]))}<button class="chip ${c.hookless?'on':''}" data-act="tire" data-k="hookless" data-v="${c.hookless?'':'1'}">Hookless</button></div>
     <label class="lbl">${_('Underlag','Surface')}</label><div class="chips">${chips('surf', TIRE_SURF.map(x=>[x[0], _(x[1], {God:'Good tarmac',Slidt:'Rough tarmac',Brosten:'Cobbles',Grus:'Gravel'}[x[1].split(' ')[0]])]))}<button class="chip ${(c.wet ?? wetAuto)?'on':''}" data-act="tire" data-k="wet" data-v="${(c.wet ?? wetAuto)?'0':'1'}">🌧 ${_('Vådt','Wet')}${c.wet==null && wetAuto?' (auto)':''}</button></div>
     <div class="tireout">${tireOut(r)}</div>
@@ -3893,7 +3896,7 @@ document.addEventListener('change', async e=>{
 });
 document.addEventListener('input', e=>{
   const el = e.target;
-  if(el.id==='tirekg' || el.id==='tirebike'){ const c=tireCfg(); c[el.id==='tirekg'?'kg':'bike']=el.value.trim(); tireSave(c); const box=el.closest('.tirebox'); const out=box?.querySelector('.tireout'); if(out) out.innerHTML=tireOut(race(box.dataset.tire)); return }
+  if(el.id==='tirekg' || el.id==='tirebike' || el.id==='tiremw'){ const c=tireCfg(); c[{tirekg:'kg',tirebike:'bike',tiremw:'mw'}[el.id]]=el.value.trim(); tireSave(c); const box=el.closest('.tirebox'); const out=box?.querySelector('.tireout'); if(out) out.innerHTML=tireOut(race(box.dataset.tire)); return }
   if(el.id==='dcuq'){ ui.dcuQ = el.value; clearTimeout(ui.dcut); ui.dcut = setTimeout(async()=>{ await render(false); const q=document.getElementById('dcuq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
   if(el.id==='lq'){ ui.lq = el.value; clearTimeout(ui.lqt); ui.lqt = setTimeout(async()=>{ await render(false); const q=document.getElementById('lq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
   if(el.dataset.actChange){ ui[el.dataset.actChange] = el.value; render(false); return }
