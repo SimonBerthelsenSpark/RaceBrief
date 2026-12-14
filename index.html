@@ -3664,7 +3664,7 @@ function demoOps(){
   };
   const B = remap(briefs), P = remap(pool);
   const tp = 'teams/'+DEMO_TEAM; const ops = [{path:tp, data:{name:DEMO_NAME, season:'2027', demo:true}}];
-  const DR = demoRoute(), OR = odderRoute(); races.forEach(r=>{ if(r.id==='meldgaard-2027'){ r.distance='98'; r.gain=DR.gain; r.startTime='10:30' } if(r.id==='odder-2027'){ r.distance=String(OR.dist).replace('.',','); r.gain=OR.gain; r.startTime='13:00'; r.location='Odder'; r.info='Hjemmeløbet på den rigtige rute. GPX’en er én omgang på 26,3 km – km-tallene gælder på hver omgang. Husk frivillig-tjansen dagen før.' } });
+  const DR = demoRoute(), OR = odderRoute(); races.forEach(r=>{ if(r.id==='meldgaard-2027'){ r.distance='98'; r.gain=DR.gain; r.startTime='10:30' } if(r.id==='odder-2027'){ r.distance=String(OR.dist); r.gain=OR.gain; r.startTime='13:00'; r.location='Odder'; r.info='Hjemmeløbet på den rigtige rute. GPX’en er én omgang på 26,3 km – km-tallene gælder på hver omgang. Husk frivillig-tjansen dagen før.' } });
   riders.forEach(r=>ops.push({path:`${tp}/riders/${r.id}`,data:r}));
   races.forEach(r=>ops.push({path:`${tp}/races/${r.id}`,data:r}));
   Object.entries(B).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
