@@ -110,3 +110,7 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 ## Frempind-strimmel
 
 Under *Oplæg* kan DS trække nøglesituationer (og målet) over på en strimmel, rette teksterne (fx "Sprint points") og printe én strimmel pr. rytter (46 mm brede, S/M/L) til at tape på frempinden. Gemmes som `stem` på oplægget (`briefs`).
+
+## Se opløbet i Street View
+
+Har løbet en GPX-rute, viser løbssiden links til Google Street View ved 1 km, 500 m og 200 m til mål, sidste skarpe sving (fundet automatisk i de sidste 3 km) og målstregen – med kameraet i kørselsretningen. Bruger Google Maps URLs (ingen API-nøgle).

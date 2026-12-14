@@ -251,6 +251,7 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
   #printarea .strip{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   @page{size:A4;margin:10mm}
 }
+.finrow{margin-top:12px;padding:12px;border-radius:14px;background:#f1efe9}.finrow .chip{text-decoration:none}
 .dcurow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#eee);cursor:pointer}
 .dcurow:last-child{border-bottom:0}.dcurow input{width:22px;height:22px;flex:none;accent-color:var(--red)}
 .dcurow.have{opacity:.6}.dcud{width:38px;flex:none;text-align:center;line-height:1}.dcud b{display:block;font-family:var(--cond);font-size:22px}.dcud small{font-size:11px;color:var(--muted);text-transform:uppercase}
@@ -1841,6 +1842,7 @@ function mapBlock(r, hintAdd){
   const rt = S.routes[r.id]; if(!rt) return '';
   const open = ui.mapOpen?.[r.id];
   return `<div style="margin-top:10px"><button class="btn ghost sm" data-act="maptoggle" data-id="${r.id}">${open ? '▲ Skjul kortet' : '🗺 Vis rute på kort'}</button>
+    ${finishRow(r)}
     ${open ? `${rvBlock(r, !!hintAdd && !isPast(r))}<div class="maphint">👆 ${_('Træk i højdeprofilen eller tryk på ruten for at se, hvor feltet er, og hvordan vinden står. ▶ afspiller løbet.','Drag along the elevation profile or tap the route to see where the bunch is and how the wind blows. ▶ plays the race.')}${hintAdd ? ' '+_('＋ tilføjer en nøglesituation ved markøren.','＋ adds a key moment at the marker.') : ''}</div>` : ''}</div>`;
 }
 
@@ -2533,6 +2535,39 @@ async function stemAdd(raceId, it){
   a.push({km:String(it.km??''), text:it.text||''}); const sorted = (it.km||it.text) ? stemSort(a) : a;
   await saveNow('briefs', raceId, {stem:sorted}); render(false);
   if(!it.km && !it.text) setTimeout(()=>{ document.querySelector(`[data-stem="${sorted.length-1}"][data-k="km"]`)?.focus() },30);
+}
+
+
+/* ===================== Se opløbet (Google Street View) ===================== */
+// Links til Street View på vigtige punkter i finalen, med kameraet i kørselsretningen (Google Maps URLs – ingen API-nøgle).
+function rtAt(rt, km){
+  const d = rt.d, n = d.length; if(km <= d[0]) return {lat:rt.lat[0], lon:rt.lon[0]}; if(km >= d[n-1]) return {lat:rt.lat[n-1], lon:rt.lon[n-1]};
+  let lo=0, hi=n-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(d[m] <= km) lo=m; else hi=m }
+  const t = (km-d[lo])/((d[hi]-d[lo])||1); return {lat:rt.lat[lo]+(rt.lat[hi]-rt.lat[lo])*t, lon:rt.lon[lo]+(rt.lon[hi]-rt.lon[lo])*t};
+}
+const svUrl = (p, hd) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat.toFixed(6)},${p.lon.toFixed(6)}&heading=${Math.round((hd+360)%360)}&pitch=0&fov=80`;
+function finishCams(rt){
+  if(!rt?.d?.length || rt.d.length < 10) return [];
+  const D = rt.d.at(-1); if(D < 1.5) return [];
+  const cam = (km, look) => { const a = rtAt(rt, km), b = rtAt(rt, Math.min(D, km+look)); return {url: svUrl(a, bearing(a, b))} };
+  const out = [];
+  [[1,'1 km'],[0.5,'500 m'],[0.2,'200 m']].forEach(([off,l])=>out.push({label:`${l} ${_('til mål','to go')}`, km:D-off, ...cam(D-off, 0.05)}));
+  // Sidste skarpe sving inden for de sidste 3 km
+  const dif = (a,b) => ((b-a+540)%360)-180; let turn = null;
+  for(let x = Math.max(0.1, D-3); x <= D-0.1; x += 0.02){
+    const p0 = rtAt(rt, x-0.06), p1 = rtAt(rt, x), p2 = rtAt(rt, x+0.06); if(hav(p0,p1) < 20 || hav(p1,p2) < 20) continue;
+    const dd = dif(bearing(p0,p1), bearing(p1,p2)); if(Math.abs(dd) >= 55 && (!turn || x - turn.x > 0.15 || Math.abs(dd) > Math.abs(turn.dd))) turn = {x, dd};
+  }
+  if(turn){ const m = Math.round((D-turn.x)*1000/10)*10;
+    out.push({label:`${_('Sidste sving','Last turn')} (${m} m, ${turn.dd>0?_('højre','right'):_('venstre','left')})`, km:turn.x, turn:true, ...cam(Math.max(0, turn.x-0.07), 0.07)}) }
+  out.push({label:_('Målstregen','Finish line'), km:D, ...cam(Math.max(0, D-0.06), 0.06)});
+  return out.sort((a,b)=>a.km-b.km);
+}
+function finishRow(r){
+  const cams = finishCams(S.routes[r.id]); if(!cams.length) return '';
+  return `<div class="finrow"><div class="small" style="font-weight:700;margin-bottom:6px">👀 ${_('Se opløbet i Street View','See the finale in Street View')}</div>
+    <div class="chips">${cams.map(c=>`<a class="chip ${c.turn?'on':''}" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}</a>`).join('')}</div>
+    <div class="hint" style="margin-top:6px">${_('Åbner Google Maps og kigger i kørselsretningen. Billederne kan være nogle år gamle.','Opens Google Maps looking in the race direction. The imagery may be a few years old.')}</div></div>`;
 }
 
 /* ===================== Layout ===================== */
