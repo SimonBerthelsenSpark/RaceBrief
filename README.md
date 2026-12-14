@@ -122,3 +122,7 @@ Har løbet en GPX-rute, viser løbssiden links til Google Street View ved 1 km, 
 - **🛞 Dæktryk** (rytter): udgangspunkt for for/bag ud fra vægt, cykelvægt, dækbredde, fælgbredde, opsætning, hookless (max 5 bar), underlag og vådt føre. Gemmes kun i `localStorage` på telefonen.
 - **📈 Min udvikling** (rytter, fanen Tidligere løb): vurderinger over tid, tal fra uploadede ture (km/t, NP/puls, finale = sidste tredjedel), ramte nøglesituationer og samme løb året før (matcher løbsnavn uden årstal).
 - Ingen nye Firestore-regler.
+
+## Demo: Kvickly Odder Løb 2027 på den rigtige rute
+
+Demo-løbet `odder-2027` bruger den rigtige GPX for Kvickly Odder Løbet (én omgang, 26,3 km, 301 hm, fra Ride with GPS) indlejret som `ODDER_GPX`. Oplægget har nøglesituationer og frempind-strimmel på de rigtige steder, og Street View-knapperne viser den rigtige finale.
