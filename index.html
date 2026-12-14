@@ -2443,6 +2443,7 @@ function stemSrc(r){
   return stemSort(out);
 }
 function stemCard(r){
+  if(isMobile()) setTimeout(()=>loadJsPDF().catch(()=>{}), 50);
   const b = brief(r.id); const st = b.stem||[]; const src = stemSrc(r);
   const used = k => st.some(x=>String(x.km)===String(k.km) && x.text===k.text);
   const n = ui.stemN?.[r.id] ?? Math.max(1, parts(r).yes.length||1); const sz = ui.stemSz||'m';
@@ -2461,28 +2462,58 @@ function stemCard(r){
       <div class="row" style="gap:6px;flex:none"><span class="small muted">Størrelse</span><div class="seg" style="flex:none">${[['s','S'],['m','M'],['l','L']].map(([k,l])=>`<button class="${sz===k?'on ja':''}" data-act="stemsz" data-v="${k}">${l}</button>`).join('')}</div></div>
       <div class="row" style="gap:6px;flex:none"><span class="small muted">Antal</span><div class="row" style="gap:4px;flex:none"><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="-1">−</button><b style="min-width:24px;text-align:center">${n}</b><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="1">＋</button></div></div>
       <button class="btn red grow" data-act="stemprint" data-id="${r.id}">🖨 Print strimler</button></div>
+      ${isMobile()?`<p class="hint" style="margin-top:6px">${_('På telefonen laves en PDF – vælg <b>Print</b> i menuen, der åbner.','On your phone a PDF is created – choose <b>Print</b> in the menu that opens.')}</p>`:''}
       <div class="stemprev">${stemStrip(r, st, sz)}</div>` : ''}
   </div>`;
 }
 function stemStrip(r, st, sz){
   return `<div class="strip sz-${sz}"><div class="sth">${esc(r.name)}${r.date?` · ${fmt(r.date,{day:'numeric',month:'short'})}`:''}</div>${stemSort(st).filter(x=>x.km||x.text).map(x=>`<div class="stl"><b>${x.km?`KM ${esc(x.km)}`:''}</b><span>${esc(x.text)}</span></div>`).join('')}</div>`;
 }
-function stemDoc(r, st, n, sz){
-  const css = [...document.styleSheets].flatMap(sh=>{ try{ return [...sh.cssRules].map(x=>x.cssText) }catch{ return [] } }).filter(t=>t.startsWith('.strip')).join('\n');
-  return `<!DOCTYPE html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.name)} – ${_('frempind','stem')}</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@600;700&display=swap" rel="stylesheet">
-<style>${css}
-body{margin:0;background:#fff;font-family:Inter,sans-serif}.bar{display:flex;gap:8px;padding:12px;position:sticky;top:0;background:#f4f2ec;border-bottom:1px solid #ddd}
-.bar button{font:700 15px Inter,sans-serif;border:0;border-radius:999px;padding:10px 18px;background:#d71920;color:#fff}.bar button.g{background:#fff;color:#111;border:1px solid #ccc}
-.strips{display:flex;flex-wrap:wrap;gap:4mm;padding:6mm;align-items:flex-start}.strip{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@media print{.bar{display:none}.strips{padding:0}@page{size:A4;margin:10mm}}</style></head>
-<body><div class="bar"><button onclick="print()">🖨 ${_('Print','Print')}</button><button class="g" onclick="close()">${_('Luk','Close')}</button></div>
-<div class="strips">${Array.from({length:n},()=>stemStrip(r, st, sz)).join('')}</div>
-<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),150))<\/script></body></html>`;
+const isMobile = () => matchMedia('(pointer:coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+let JSPDF = null;
+function loadJsPDF(){ return JSPDF ||= new Promise((ok,no)=>{ if(window.jspdf) return ok(window.jspdf.jsPDF);
+  const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; sc.onload=()=>ok(window.jspdf.jsPDF); sc.onerror=e=>{ JSPDF=null; no(e) }; document.head.appendChild(sc) }) }
+// Strimler som A4-PDF (bruges på mobil, hvor browserens print af en side er upålidelig)
+function stemPdf(jsPDF, r, st, n, sz){
+  const Z = {s:{w:32,km:12,tx:9,hd:6,pad:2}, m:{w:40,km:16,tx:12,hd:7,pad:2.5}, l:{w:46,km:21,tx:15,hd:9,pad:3}}[sz] || {w:40,km:16,tx:12,hd:7,pad:2.5};
+  const pt = v => v*0.3528, doc = new jsPDF({unit:'mm', format:'a4'}); const M=10, G=4, PW=210, PH=297;
+  const lines = stemSort(st).filter(x=>x.km||x.text);
+  const head = `${r.name}${r.date?` · ${fmt(r.date,{day:'numeric',month:'short'})}`:''}`;
+  const inner = Z.w - 2*Z.pad;
+  doc.setFont('helvetica','bold'); doc.setFontSize(Z.tx);
+  const blocks = lines.map(x=>({km:x.km?`KM ${x.km}`:'', tx:doc.splitTextToSize(String(x.text||'').toUpperCase(), inner)}));
+  doc.setFontSize(Z.hd); const hl = doc.splitTextToSize(head, inner);
+  const H = Z.pad + hl.length*pt(Z.hd)*1.25 + 2 + blocks.reduce((a,b)=>a + (b.km?pt(Z.km)*1.05:0) + b.tx.length*pt(Z.tx)*1.1 + 2.4, 0) + Z.pad;
+  let x=M, y=M;
+  for(let k=0;k<n;k++){
+    if(x + Z.w > PW-M+0.01){ x=M; y+=H+G }
+    if(y + H > PH-M+0.01){ doc.addPage(); x=M; y=M }
+    doc.setDrawColor(150); doc.setLineWidth(0.2); doc.setLineDashPattern([1.2,1],0); doc.rect(x,y,Z.w,H); doc.setLineDashPattern([],0);
+    let cy = y + Z.pad;
+    doc.setFont('helvetica','bold'); doc.setFontSize(Z.hd); doc.setTextColor(100);
+    hl.forEach(l=>{ cy += pt(Z.hd)*1.05; doc.text(l, x+Z.pad, cy); cy += pt(Z.hd)*0.2 });
+    cy += 1; doc.setDrawColor(200); doc.line(x+Z.pad, cy, x+Z.w-Z.pad, cy); cy += 1;
+    blocks.forEach((b,bi)=>{
+      if(b.km){ doc.setFont('helvetica','bolditalic'); doc.setFontSize(Z.km); doc.setTextColor(215,25,32); cy += pt(Z.km)*0.95; doc.text(b.km, x+Z.pad, cy); cy += pt(Z.km)*0.1 }
+      doc.setFont('helvetica','bold'); doc.setFontSize(Z.tx); doc.setTextColor(17);
+      b.tx.forEach(l=>{ cy += pt(Z.tx)*1.0; doc.text(l, x+Z.pad, cy); cy += pt(Z.tx)*0.1 });
+      cy += 1.2; if(bi<blocks.length-1){ doc.setDrawColor(225); doc.line(x+Z.pad, cy, x+Z.w-Z.pad, cy) } cy += 1.2;
+    });
+    x += Z.w + G;
+  }
+  return doc.output('blob');
 }
-function stemPrint(r, w){
+async function stemPdfShare(r){
   const st = brief(r.id).stem||[]; const n = ui.stemN?.[r.id] ?? Math.max(1, parts(r).yes.length||1); const sz = ui.stemSz||'m';
-  if(w && !w.closed){ try{ w.document.open(); w.document.write(stemDoc(r, st, n, sz)); w.document.close(); return }catch(e){ console.warn('print window', e); try{ w.close() }catch{} } }
+  let jsPDF; try{ jsPDF = await loadJsPDF() }catch{ toast(_('Kunne ikke lave PDF – tjek forbindelsen','Could not create PDF – check your connection')); return }
+  const blob = stemPdf(jsPDF, r, st, n, sz); const name = `Frempind-${slug(r.name)||'loeb'}.pdf`;
+  const file = new File([blob], name, {type:'application/pdf'});
+  if(navigator.canShare?.({files:[file]})){ try{ await navigator.share({files:[file], title:name}); return }catch(e){ if(e?.name==='AbortError') return } }
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=name; a.target='_blank'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+}
+function stemPrint(r){
+  const st = brief(r.id).stem||[]; const n = ui.stemN?.[r.id] ?? Math.max(1, parts(r).yes.length||1); const sz = ui.stemSz||'m';
   let el = document.getElementById('printarea'); if(!el){ el = document.createElement('div'); el.id='printarea'; document.body.appendChild(el) }
   el.innerHTML = `<div class="strips">${Array.from({length:n},()=>stemStrip(r, st, sz)).join('')}</div>`;
   document.body.classList.add('printing');
@@ -3686,7 +3717,7 @@ document.addEventListener('click', async e=>{
     case 'stemdel': { const o=docObj('briefs',id); const a=[...(o.stem||[])]; a.splice(+b.dataset.i,1); await saveNow('briefs',id,{stem:a}); render(false); break }
     case 'stemsz': ui.stemSz=v; render(false); break;
     case 'stemn': { ui.stemN ||= {}; const cur = ui.stemN[id] ?? Math.max(1, parts(race(id)).yes.length||1); ui.stemN[id] = Math.min(12, Math.max(1, cur + Number(v))); render(false); break }
-    case 'stemprint': { const r0=race(id); let w=null; try{ w=window.open('', '_blank') }catch{} await saveNow('briefs',id,{stem:stemSort(docObj('briefs',id).stem||[])}); stemPrint(r0, w); if(!ctx.demo) logAct('Printede frempind-strimler', {target:r0?.name}); break }
+    case 'stemprint': { const r0=race(id); saveNow('briefs',id,{stem:stemSort(docObj('briefs',id).stem||[])}); if(isMobile()) await stemPdfShare(r0); else stemPrint(r0); if(!ctx.demo) logAct('Printede frempind-strimler', {target:r0?.name}); break }
     case 'kind': { const r0=S.races.find(x=>x.id===id); await saveNow('races',id, v==='udtagelse' && !Array.isArray(r0?.selected) ? {kind:v, selected:S.riders.filter(x=>att(id,x.id)==='yes').map(x=>x.id)} : {kind:v}); render(false); break }
     case 'sel': { const r0=S.races.find(x=>x.id===id); const cur=hasSel(r0)?r0.selected:[]; const x=b.dataset.r; const on=!cur.includes(x);
       const next = on ? [...cur,x] : cur.filter(y=>y!==x); await saveNow('races',id,{selected:next});
