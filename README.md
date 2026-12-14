@@ -97,3 +97,8 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 ## Bemærk
 - Løbsdatoer for 2027 er *forventede* – tjek DCU's løbskalender.
 - Demodata laver 5–10 tilfældige, fiktive ryttere hver gang den genereres.
+
+## Udtagelsesløb og ryttere på flere hold
+
+- **Udtagelsesløb** har en liste over udtagne ryttere (`selected` på løbet). DS vælger dem under fanen *Rytterne*. Kun udtagne ser løbet og kan melde til, og en rytter kan tages af og en anden sættes på. Ældre udtagelsesløb uden liste er åbne for alle som før.
+- **Ryttere på flere hold** (fx klub + landshold) åbner hvert holds personlige link på samme telefon og skifter med *⇄ Skift hold*.

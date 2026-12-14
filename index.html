@@ -1168,6 +1168,14 @@ Udlandet => Abroad
 Demo-rute (opdigtet) => Demo route (made up)
 Start => Start
 DNF => DNF
+✈ Du er ikke udtaget til dette løb. => ✈ You have not been selected for this race.
+Du er udtaget – meld til eller fra. => You have been selected – sign up or opt out.
+✈ Udtagne ryttere ({#}) => ✈ Selected riders ({#})
+Tryk for at sætte en rytter på eller tage en af. Kun udtagne ser løbet og kan melde til. => Tap to add a rider or take one off. Only selected riders see the race and can sign up.
+Kun udtagne ryttere ser løbet. Vælg dem herunder – du kan altid tage en af og sætte en anden på. => Only selected riders see the race. Choose them below – you can always take one off and put another on.
+{} er udtaget => {} selected
+{} er taget af løbet => {} removed from the race
+⇄ Skift hold => ⇄ Switch team
 ## demo
 Kørte hele finalen for holdet og satte Mads op til angrebet – stærkt! => Rode the whole finale for the team and set Mads up for the attack – strong!
 Var der hver gang, det gjaldt – og holdt os samlet på stigningen. => Was there every time it mattered – and kept us together on the climb.
@@ -1188,7 +1196,7 @@ DM 2026 i Herning. Opvarmning på rulle – vær ved rampen 10 min før starttid
 Linjeløbet kørte på rundstrækning i og omkring Herning – mange gentagelser af de samme nøglepunkter. => The road race was on a circuit in and around Herning – many repeats of the same key points.
 Hjemmeløbet! Vi kender hver eneste meter – og alle forventer at vi kører offensivt. => The home race! We know every metre – and everyone expects us to race aggressively.
 Hjemmeløbet – vi er værter, så husk også frivillig-tjansen dagen før. => The home race – we're hosting, so remember the volunteer duty the day before.
-Eksempel på et udtagelsesløb. DS fortæller holdet, hvem der er udtaget – de udtagne melder sig til her. => Example of a selection race. The DS tells the team who has been selected – the selected riders sign up here.
+Eksempel på et udtagelsesløb. DS vælger de udtagne under Rytterne – kun de udtagne ser løbet og melder til her. => Example of a selection race. The DS picks the selected riders under Riders – only they see the race and sign up here.
 Alle kører deres egen bedste tid – og Charlie går efter top 10. => Everyone rides their own best time – and Charlie goes for the top 10.
 90-graders sving ud af byen – brems før, ikke i svinget => 90-degree corner out of town – brake before, not in the corner
 Åben strækning med sidevind – lav position, hold watt => Open stretch with crosswind – low position, hold the watts
@@ -1579,7 +1587,11 @@ const entry = (raceId,riderId) => S.entries[raceId+'__'+riderId] || {};
 const brief = raceId => S.briefs[raceId] || {};
 const nextRace = () => S.races.find(r=>!isPast(r));
 const att = (raceId, riderId) => { const v = S.att[raceId]?.[riderId]; return v===true ? 'yes' : v===false ? 'no' : '?' };
-const parts = r => { const o={yes:[],no:[],unk:[]}; S.riders.forEach(x=>{ const a=att(r.id,x.id); (a==='yes'?o.yes:a==='no'?o.no:o.unk).push(x) }); return o };
+// Udtagelsesløb: r.selected = liste over udtagne rytter-id'er. Mangler listen (ældre løb), er alle med.
+const hasSel = r => kindOf(r)==='udtagelse' && Array.isArray(r.selected);
+const onRace = (r, id) => !hasSel(r) || r.selected.includes(id);
+const racePool = r => S.riders.filter(x=>onRace(r,x.id));
+const parts = r => { const o={yes:[],no:[],unk:[]}; racePool(r).forEach(x=>{ const a=att(r.id,x.id); (a==='yes'?o.yes:a==='no'?o.no:o.unk).push(x) }); return o };
 async function setGoing(raceId, riderId, val, quiet){
   (S.att[raceId] ||= {})[riderId] = val;
   await D.set(`${tpath()}/attendance/${raceId}`, {[riderId]: val});
@@ -2564,7 +2576,8 @@ function riderStatusTags(r, me){
 function vRiderHome(){
   const me = rider(ctx.riderId); if(!me) return ctx.demo ? vRiderPick() : vNoAccess('rider');
   const rid = me.id;
-  const up = S.races.filter(r=>!isPast(r)), past = S.races.filter(isPast).reverse();
+  const mineR = S.races.filter(r=>onRace(r,rid));
+  const up = mineR.filter(r=>!isPast(r)), past = mineR.filter(isPast).reverse();
   const n = up[0]; const missing = past.filter(r=>{ const e=entry(r.id,rid); return att(r.id,rid)==='yes' && !(e.refl1||e.refl3) });
   const mine = past.slice().reverse().map(r=>({r, v: Number(entry(r.id,rid).scoreOwn)||null})).filter(x=>x.v);
   const tab = ui.tab.rhome || 'up';
@@ -2583,7 +2596,7 @@ function vRiderHome(){
     ${past.map(r=>raceRow(r,L.rRace(r.id)+'?tab=efter',riderStatusTags(r,rid), att(r.id,rid)==='no'?'dim':'')).join('') || '<div class="card small muted">Ingen tidligere løb endnu.</div>'}
     ${(()=>{ const ls = past.map(r=>({r,t:entry(r.id,rid).refl3})).filter(x=>x.t); return ls.length ? `<div class="sec"><div class="sech"><h2>Mine læringer</h2><small>${ls.length}</small></div>${ls.map(x=>`<div class="litem"><div>“${esc(x.t)}”</div><div class="who2">${esc(x.r.name)} · ${fmt(x.r.date,{day:'numeric',month:'short',year:'numeric'})}</div></div>`).join('')}</div>` : '' })()}`;
   return `${topbar()}<div class="wrap"><div class="sec">
-    <div class="row" style="margin-bottom:14px"><div class="bib">${esc(me.bib)}</div><div class="grow"><div class="kicker" style="color:var(--red)">${esc(teamName())}</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:28px;line-height:1">Hej ${esc(me.name.split(' ')[0])}</h2></div></div>
+    <div class="row" style="margin-bottom:14px"><div class="bib">${esc(me.bib)}</div><div class="grow"><div class="kicker" style="color:var(--red)">${esc(teamName())}</div><h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:0;font-size:28px;line-height:1">Hej ${esc(me.name.split(' ')[0])}</h2></div>${!ctx.demo && memberships().length>1 ? `<a class="btn ghost sm" href="#/" style="flex:none">⇄ Skift hold</a>` : ''}</div>
     <div class="tabs" style="margin-top:0"><button class="${tab==='up'?'on':''}" data-act="tab" data-k="rhome" data-v="up">Kommende${up.length?` (${up.length})`:''}</button><button class="${tab==='past'?'on':''}" data-act="tab" data-k="rhome" data-v="past">Tidligere løb${missing.length?` <span class="tag yellow" style="padding:1px 7px">${missing.length}</span>`:past.length?` (${past.length})`:''}</button></div>
     ${tab==='up' ? upView : pastView}
   </div></div>${homeFab()}${foot()}`;
@@ -2632,9 +2645,10 @@ function whoList(r){
 }
 function goingCard(r, rid){
   const a = att(r.id, rid), e = entry(r.id, rid), ud = kindOf(r)==='udtagelse';
+  if(!onRace(r, rid)) return `<div class="card small muted">✈ Du er ikke udtaget til dette løb.</div>`;
   if(isPast(r)) return a==='no' ? `<div class="card small muted">Du kørte ikke dette løb${e.notGoingReason?` (${esc(e.notGoingReason)})`:''}.</div>` : '';
   if(a==='?') return `<div class="card going unk"><b>Kører du ${esc(r.name)}?</b>
-    <div class="small muted" style="margin:2px 0 12px">${ud ? 'Udtagelsesløb – svar ja, hvis du er udtaget.' : 'Danske løb er åbne for alle – husk også at tilmelde dig via løbet.'}</div>
+    <div class="small muted" style="margin:2px 0 12px">${ud ? (hasSel(r) ? 'Du er udtaget – meld til eller fra.' : 'Udtagelsesløb – svar ja, hvis du er udtaget.') : 'Danske løb er åbne for alle – husk også at tilmelde dig via løbet.'}</div>
     <div class="row" style="gap:8px"><button class="btn grow" style="background:var(--green);color:#fff" data-act="going" data-id="${r.id}" data-v="yes">✓ Jeg kører</button><button class="btn ghost grow" data-act="going" data-id="${r.id}" data-v="no">✕ Kører ikke</button></div>${whoList(r)}</div>`;
   return `<div class="card going ${a}"><div class="row"><div class="grow"><b>Jeg kører dette løb</b><div class="small">${a==='yes' ? '<span style="color:var(--green);font-weight:700">✓ Du er meldt til</span>' : '<span class="muted">Du har meldt fra</span>'}</div></div>
     <button class="switch ${a==='yes'?'on':''}" role="switch" aria-checked="${a==='yes'}" aria-label="Jeg kører dette løb" data-act="going" data-id="${r.id}" data-v="${a==='yes'?'no':'yes'}"><i></i></button></div>
@@ -2754,7 +2768,8 @@ function dsBriefEdit(r){
          <p class="hint" style="margin-top:6px">Eksportér ruten fra fx Strava, Garmin Connect eller RideWithGPS. Distance, højdemeter og profil udfyldes automatisk.</p>`}
     <label class="lbl">Profil</label><div class="chips">${PROFILES.map(p=>`<button class="chip ${(r.profile||[]).includes(p)?'on':''}" data-act="profile" data-id="${r.id}" data-v="${p}">${p}</button>`).join('')}</div>
     <label class="lbl">Løbstype</label><div class="seg">${[['dk','🇩🇰 Dansk løb'],['udtagelse','✈ Udtagelsesløb']].map(([k,l])=>`<button class="${kindOf(r)===k?'on ja':''}" data-act="kind" data-id="${r.id}" data-v="${k}">${l}</button>`).join('')}</div>
-    <p class="hint" style="margin-top:6px">${kindOf(r)==='dk' ? 'Åbent for alle – rytterne tilmelder sig selv via løbet og melder til her.' : 'Kun udtagne ryttere – fortæl holdet hvem der er udtaget, så melder de sig til her.'}</p>
+    <p class="hint" style="margin-top:6px">${kindOf(r)==='dk' ? 'Åbent for alle – rytterne tilmelder sig selv via løbet og melder til her.' : 'Kun udtagne ryttere ser løbet. Vælg dem herunder – du kan altid tage en af og sætte en anden på.'}</p>
+    ${selBox(r, true)}
   </div>
   <div class="card"><div class="kicker" style="color:var(--red)">Holdets mål i dag</div>
     <p class="hint" style="margin-top:6px">Ét overordnet mål, som alle kan huske når pulsen er 190.</p>
@@ -2787,6 +2802,13 @@ function dsBriefEdit(r){
   <button class="btn ghost block" data-act="preview" data-id="${r.id}">👀 Se oplægget som rytter</button>`;
 }
 
+function selBox(r, inner){
+  if(kindOf(r)!=='udtagelse') return '';
+  const sel = hasSel(r) ? r.selected : [];
+  return `<div class="${inner?'':'card'}" style="${inner?'margin-top:12px':''}"><div class="row"><b class="grow">✈ Udtagne ryttere (${sel.length})</b></div>
+    <p class="hint" style="margin-top:4px">Tryk for at sætte en rytter på eller tage en af. Kun udtagne ser løbet og kan melde til.</p>
+    <div class="chips" style="margin-top:8px">${S.riders.map(x=>`<button class="chip ${sel.includes(x.id)?'on':''}" data-act="sel" data-id="${r.id}" data-r="${x.id}">#${esc(x.bib)} ${esc(x.name)}</button>`).join('') || '<span class="small muted">Ingen ryttere på holdet endnu.</span>'}</div></div>`;
+}
 function dsRiders(r){
   const past = isPast(r), b = brief(r.id), p = parts(r);
   const done = x => { const e=entry(r.id,x.id); return past ? (e.refl1||e.refl3) : e.focus };
@@ -2800,7 +2822,7 @@ function dsRiders(r){
       ${e.scoreOwn?`<div class="row small" style="margin-top:8px;gap:6px"><span class="tag">Egen ${e.scoreOwn}</span><span class="tag">Hold ${e.scoreTeam||'–'}</span><span class="tag">Samarb. ${e.scoreCoop||'–'}</span></div>`:''}${!(e.refl1||e.refl3)?'<div class="small empty" style="margin-top:6px">Ingen refleksion endnu</div>':''}`:''}
     </div>` };
   const mini = (x, extra, btns) => `<div class="rrow"><div class="bib">${esc(x.bib)}</div><div class="grow" style="min-width:0"><b>${esc(x.name)}</b><span class="rsub">${extra}</span></div>${btns||''}</div>`;
-  return `<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="grow"><b>🚴 ${p.yes.length} kører</b><span class="small muted"> · ${p.no.length} melder fra · ${p.unk.length} mangler svar</span></div>${needRemind?`<button class="btn sm" data-act="remind" data-id="${r.id}">📋 Kopiér påmindelse</button>`:'<span class="tag green">Alle klar ✓</span>'}</div>
+  return `${isPast(r)?'':selBox(r)}<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="grow"><b>🚴 ${p.yes.length} kører</b><span class="small muted"> · ${p.no.length} melder fra · ${p.unk.length} mangler svar</span></div>${needRemind?`<button class="btn sm" data-act="remind" data-id="${r.id}">📋 Kopiér påmindelse</button>`:'<span class="tag green">Alle klar ✓</span>'}</div>
     <div class="small muted" style="margin-top:8px">${p.yes.length-missingYes.length} af ${p.yes.length} der kører har ${past?'reflekteret':'sat fokus'}</div>
     <div class="progress" style="margin-top:6px"><i style="width:${p.yes.length?(p.yes.length-missingYes.length)/p.yes.length*100:0}%"></i></div></div>
   ${p.yes.length ? `<div class="sech" style="margin-top:16px"><h2 style="font-size:18px">Kører (${p.yes.length})</h2></div>${p.yes.map(card).join('')}` : ''}
@@ -3139,7 +3161,7 @@ function demoOps(){
     {id:'dm-rr-2026',name:'DM Linjeløb U19',short:'DM',date:'2026-06-28',location:'Herning',profile:['Kuperet'],distance:'',info:'Linjeløbet kørte på rundstrækning i og omkring Herning – mange gentagelser af de samme nøglepunkter.'},
     {id:'odder-2026',name:'Kvickly Odder Løb',short:'Odder',date:'2026-09-06',location:'Odder',profile:['Kuperet'],distance:'98',home:true,info:'Hjemmeløbet! Vi kender hver eneste meter – og alle forventer at vi kører offensivt.'},
     ...CAL_2027.map(r=> r.id==='odder-2027' ? {...r,home:true,info:'Hjemmeløbet – vi er værter, så husk også frivillig-tjansen dagen før.'} : r),
-    {id:'udland-2027',name:'Internationalt juniorløb (eksempel)',short:'Udland',date:'2027-07-15',endDate:'2027-07-18',location:'Udlandet',profile:['Etapeløb'],distance:'',kind:'udtagelse',info:'Eksempel på et udtagelsesløb. DS fortæller holdet, hvem der er udtaget – de udtagne melder sig til her.'}
+    {id:'udland-2027',name:'Internationalt juniorløb (eksempel)',short:'Udland',date:'2027-07-15',endDate:'2027-07-18',location:'Udlandet',profile:['Etapeløb'],distance:'',kind:'udtagelse',info:'Eksempel på et udtagelsesløb. DS vælger de udtagne under Rytterne – kun de udtagne ser løbet og melder til her.'}
   ].map(r=>({kind:'dk', ...r}));
   const briefs = {
     'dm-tt-2026':{goal:'Alle kører deres egen bedste tid – og Charlie går efter top 10.',freeRace:true,keySituations:[{km:'2',type:'Teknisk sving',text:'90-graders sving ud af byen – brems før, ikke i svinget'},{km:'12',type:'Sidevind',text:'Åben strækning med sidevind – lav position, hold watt'},{km:'',type:'Finale',text:'Sidste 2 km let op – gem 5% til her'}],planInitiative:'Start kontrolleret – første 3 min under tærskel.',planWait:'',planFinale:'Tøm tanken fra 2 km-skiltet.',teamResult:'9. plads',bestPlace:9,followedPlan:'Ja',evalNotes:'Flot disciplineret pacing. Charlie tæt på top 10-målet. Flere åbnede for hårdt de første 2 km – det arbejder vi med på bane.'},
@@ -3188,6 +3210,7 @@ function demoOps(){
   const off = riders.find(x=>!yesM.includes(x.id)); if(off){ attOps['meldgaard-2027'][off.id] = false; ops.push({path:`${tp}/entries/meldgaard-2027__${off.id}`,data:{raceId:'meldgaard-2027',riderId:off.id,notGoingReason:'Skadet'}}) }
   attOps['ordrup-2027'] = {[slot(1).id]:true, [slot(2).id]:true};
   attOps['udland-2027'] = Object.fromEntries([slot(0),slot(1),slot(2),slot(4)].map(x=>[x.id,true]));
+  ops.push({path:`${tp}/races/udland-2027`, data:{selected:[slot(0),slot(1),slot(2),slot(4)].map(x=>x.id)}});
   Object.entries(attOps).forEach(([raceId,m])=>ops.push({path:`${tp}/attendance/${raceId}`, data:m}));
   // Dagens rytter (ros mellem ryttere) på et par kørte løb
   remap([['odder-2026',[[1,0,'Kørte hele finalen for holdet og satte Mads op til angrebet – stærkt!'],[2,0,'Var der hver gang, det gjaldt – og holdt os samlet på stigningen.'],[3,4,'Hentede dunke til os alle i varmen uden at brokke sig én gang.'],['ds',4,'Det usynlige arbejde i første halvdel gjorde, at vi kunne køre offensivt til sidst.']]],
@@ -3464,7 +3487,10 @@ document.addEventListener('click', async e=>{
       render(false); break }
     case 'nogoreason': { const did = id+'__'+ctx.riderId; await saveNow('entries', did, {notGoingReason:v}); render(false); break }
     case 'dsgoing': { const rr=rider(b.dataset.r); await setGoing(id, b.dataset.r, v==='yes'); toast(`${rr?.name.split(' ')[0]||''} ${v==='yes'?'kører':'kører ikke'}`); render(false); break }
-    case 'kind': await saveNow('races',id,{kind:v}); render(false); break;
+    case 'kind': { const r0=S.races.find(x=>x.id===id); await saveNow('races',id, v==='udtagelse' && !Array.isArray(r0?.selected) ? {kind:v, selected:S.riders.filter(x=>att(id,x.id)==='yes').map(x=>x.id)} : {kind:v}); render(false); break }
+    case 'sel': { const r0=S.races.find(x=>x.id===id); const cur=hasSel(r0)?r0.selected:[]; const x=b.dataset.r; const on=!cur.includes(x);
+      const next = on ? [...cur,x] : cur.filter(y=>y!==x); await saveNow('races',id,{selected:next});
+      toast(`${rider(x)?.name.split(' ')[0]||''} ${on?'er udtaget':'er taget af løbet'}`); render(false); break }
     case 'theme': { const c={primary:b.dataset.p, accent:b.dataset.a}; S.team.colors=c; applyTheme(c); await saveNow('team','',{colors:c}); render(false); break }
     case 'suggest': await suggestModal(id, ''); break;
     case 'maptoggle': ui.mapOpen[id] = !ui.mapOpen[id]; if(!ui.mapOpen[id]) delete ui.mapFocus[id]; render(false); break;
@@ -3501,8 +3527,8 @@ document.addEventListener('click', async e=>{
       const where = ctx.demo ? appUrl() : _('RaceBrief (åbn via dit personlige link)','RaceBrief (open it via your personal link)');
       const parts_ = [];
       const sel = kindOf(r)==='udtagelse';
-      if(!past && p.unk.length) parts_.push(EN_() ? `Hi ${names(p.unk)} 🚴 Are you racing ${r.name} ${fmt(r.date)}? Sign up or opt out in ${where}${sel?' – only if you have been selected':''}.`
-                                                  : `Hej ${names(p.unk)} 🚴 Kører I ${r.name} ${fmt(r.date)}? Meld til eller fra i ${where}${sel?' – kun hvis I er udtaget':''}.`);
+      if(!past && p.unk.length) parts_.push(EN_() ? `Hi ${names(p.unk)} 🚴 Are you racing ${r.name} ${fmt(r.date)}? Sign up or opt out in ${where}${sel&&!hasSel(r)?' – only if you have been selected':''}.`
+                                                  : `Hej ${names(p.unk)} 🚴 Kører I ${r.name} ${fmt(r.date)}? Meld til eller fra i ${where}${sel&&!hasSel(r)?' – kun hvis I er udtaget':''}.`);
       if(miss.length) parts_.push(EN_() ? (past ? `Hi ${names(miss)} 👋 Remember to fill in your reflection after ${r.name} in ${where} – it takes 3 minutes.`
                                                 : `Hi ${names(miss)} – you're signed up for ${r.name}. Remember to set your focus${!sel?' and to register via the race':''} in ${where}.`)
                                        : past ? `Hej ${names(miss)} 👋 Husk at udfylde jeres refleksion efter ${r.name} i ${where} – det tager 3 minutter.`
@@ -3522,7 +3548,7 @@ document.addEventListener('click', async e=>{
         <div class="row" style="gap:8px;margin-top:16px"><button class="btn ghost grow" data-m="no">Annullér</button><button class="btn red grow" data-m="ok">Opret</button></div>`);
       if(!m) break; const name=m.querySelector('#rn').value.trim(), date=m.querySelector('#rd').value; if(!name||!date){ toast('Navn og dato skal udfyldes'); break }
       const id_ = slug(name)+'-'+date.slice(0,4)+'-'+rid(4).toLowerCase(); const endDate=m.querySelector('#re').value;
-      await D.set(`${tpath()}/races/${id_}`,{name,date,kind:m.querySelector('input[name=rkind]:checked')?.value||'dk',...(endDate?{endDate,profile:['Etapeløb']}:{profile:[]}),location:m.querySelector('#rl').value.trim(),distance:m.querySelector('#rk').value});
+      const kd=m.querySelector('input[name=rkind]:checked')?.value||'dk'; await D.set(`${tpath()}/races/${id_}`,{name,date,kind:kd,...(kd==='udtagelse'?{selected:[]}:{}),...(endDate?{endDate,profile:['Etapeløb']}:{profile:[]}),location:m.querySelector('#rl').value.trim(),distance:m.querySelector('#rk').value});
       if(!ctx.demo) logAct('Oprettede løb', {target:name, detail:date}); location.hash=L.dRace(id_); break }
     case 'delrace': { if(!await confirmBox('Slet løb?','Løbet, oplægget og rytternes besvarelser slettes.','Slet')) break;
       const ops=[{del:true,path:`${tpath()}/races/${id}`},{del:true,path:`${tpath()}/briefs/${id}`},...Object.keys(S.entries).filter(k=>k.startsWith(id+'__')).map(k=>({del:true,path:`${tpath()}/entries/${k}`}))];
