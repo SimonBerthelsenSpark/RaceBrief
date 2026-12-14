@@ -114,3 +114,11 @@ Under *Oplæg* kan DS trække nøglesituationer (og målet) over på en strimmel
 ## Se opløbet i Street View
 
 Har løbet en GPX-rute, viser løbssiden links til Google Street View ved 1 km, 500 m og 200 m til mål, sidste skarpe sving (fundet automatisk i de sidste 3 km) og målstregen – med kameraet i kørselsretningen. Bruger Google Maps URLs (ingen API-nøgle).
+
+## Ruten forklaret, pakkeliste, dæktryk og Min udvikling
+
+- **🧭 Ruten forklaret** (DS og ryttere, kræver GPX): stigninger (km, længde, gns. %, max % over 200 m, hm) og skarpe sving i de sidste 10 km findes automatisk. DS kan sende dem til nøglesituationer (＋) eller frempind-strimlen (🏷). *Kend finalen* viser kort og profil over de sidste 5 km + Street View-links.
+- **🎒 Tøj & pakkeliste** (rytter, før løbet): tilpasses temperatur, regn og vind fra vejrudsigten på ruten. Afkrydsning gemmes som `pack` på rytterens svar (`entries`).
+- **🛞 Dæktryk** (rytter): udgangspunkt for for/bag ud fra vægt, cykelvægt, dækbredde, fælgbredde, opsætning, hookless (max 5 bar), underlag og vådt føre. Gemmes kun i `localStorage` på telefonen.
+- **📈 Min udvikling** (rytter, fanen Tidligere løb): vurderinger over tid, tal fra uploadede ture (km/t, NP/puls, finale = sidste tredjedel), ramte nøglesituationer og samme løb året før (matcher løbsnavn uden årstal).
+- Ingen nye Firestore-regler.

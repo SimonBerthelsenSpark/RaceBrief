@@ -252,6 +252,15 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
   @page{size:A4;margin:10mm}
 }
 .finrow{margin-top:12px;padding:12px;border-radius:14px;background:#f1efe9}.finrow .chip{text-decoration:none}
+.insrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #efece5;font-size:14px}.insrow:last-of-type{border-bottom:0}
+.insbtns{display:flex;gap:4px;flex:none}.insbtns .iconbtn{width:32px;height:32px}
+.finmap{height:220px;border-radius:14px;overflow:hidden;margin-bottom:8px;z-index:0;position:relative}
+.finprof{width:100%;height:auto;display:block;margin-top:4px}
+.tireres{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.tireres div{background:#15171c;color:#fff;border-radius:14px;padding:12px;text-align:center}
+.tireres span{display:block;font-size:12px;opacity:.7;text-transform:uppercase;letter-spacing:.05em}.tireres b{display:block;font:800 italic 30px/1.1 var(--cond)}.tireres small{opacity:.7}
+.devchart{width:100%;height:auto;display:block;margin:8px 0}
+.devtab{margin-top:8px;font-size:13px}.devtab>div{display:grid;grid-template-columns:1.6fr .8fr 1fr 1.2fr;gap:6px;padding:6px 0;border-bottom:1px solid #efece5;align-items:center}
+.devtab>div.h{font-weight:700;color:var(--muted);font-size:12px}.devtab .tag{font-size:11px;padding:1px 6px}
 .dcurow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#eee);cursor:pointer}
 .dcurow:last-child{border-bottom:0}.dcurow input{width:22px;height:22px;flex:none;accent-color:var(--red)}
 .dcurow.have{opacity:.6}.dcud{width:38px;flex:none;text-align:center;line-height:1}.dcud b{display:block;font-family:var(--cond);font-size:22px}.dcud small{font-size:11px;color:var(--muted);text-transform:uppercase}
@@ -1524,6 +1533,7 @@ const teamName = () => S.team?.name || DEMO_NAME;
 const L = {
   rHome: () => ctx.demo ? `${DB()}/rytter/${ctx.riderId}` : (memberships().length===1 ? '#/' : `#/t/${ctx.teamId}/r`),
   rRace: id => ctx.demo ? `${DB()}/rytter/${ctx.riderId}/${id}` : `#/t/${ctx.teamId}/r/${id}`,
+  rDev: () => ctx.demo ? `${DB()}/rytter/${ctx.riderId}/udvikling` : `#/t/${ctx.teamId}/r/udvikling`,
   dHome: () => ctx.demo ? `${DB()}/ds` : `#/t/${ctx.teamId}`,
   dDcu: () => ctx.demo ? `${DB()}/ds/dcu` : `#/t/${ctx.teamId}/dcu`,
   dRace: id => ctx.demo ? `${DB()}/ds/${id}` : `#/t/${ctx.teamId}/l/${id}`
@@ -1842,7 +1852,6 @@ function mapBlock(r, hintAdd){
   const rt = S.routes[r.id]; if(!rt) return '';
   const open = ui.mapOpen?.[r.id];
   return `<div style="margin-top:10px"><button class="btn ghost sm" data-act="maptoggle" data-id="${r.id}">${open ? '▲ Skjul kortet' : '🗺 Vis rute på kort'}</button>
-    ${finishRow(r)}
     ${open ? `${rvBlock(r, !!hintAdd && !isPast(r))}<div class="maphint">👆 ${_('Træk i højdeprofilen eller tryk på ruten for at se, hvor feltet er, og hvordan vinden står. ▶ afspiller løbet.','Drag along the elevation profile or tap the route to see where the bunch is and how the wind blows. ▶ plays the race.')}${hintAdd ? ' '+_('＋ tilføjer en nøglesituation ved markøren.','＋ adds a key moment at the marker.') : ''}</div>` : ''}</div>`;
 }
 
@@ -1978,8 +1987,10 @@ const windSource = d => d.kind==='example' ? _('Eksempel – den rigtige prognos
 function paintWind(raceId){
   const st = WX[raceId] || {}; const r = race(raceId); if(!r) return;
   if(RV[raceId]) setTimeout(()=>rvPaint(raceId), 0);
+  document.querySelectorAll(`.tirebox[data-tire="${raceId}"] .tireout`).forEach(el=>{ el.innerHTML = tireOut(r) });
   document.querySelectorAll(`[data-wind="${raceId}"]`).forEach(el=>{
     const view = el.dataset.wv, d = st.data;
+    if(view==='pack'){ el.innerHTML = packHtml(r, d, st.status); return }
     if(view==='head'){
       if(!d){ el.innerHTML = st.status==='far' ? `<div class="windline">🌬️ ${_('Vindprognosen kommer '+WIND_DAYS+' dage før løbet','The wind forecast arrives '+WIND_DAYS+' days before the race')}</div>` : st.status==='loading' ? `<div class="windline">🌬️ ${_('Henter vind…','Fetching wind…')}</div>` : ''; return }
       const m = windSummary(d);
@@ -2570,6 +2581,232 @@ function finishRow(r){
     <div class="hint" style="margin-top:6px">${ctx?.demo ? _('Demo: ruten her er opdigtet og følger ikke rigtige veje, så Google har ingen billeder. Med løbets rigtige GPX virker det.','Demo: this route is made up and does not follow real roads, so Google has no imagery. It works with the race’s real GPX.') : _('Åbner Google Maps og kigger i kørselsretningen. Billederne kan være nogle år gamle.','Opens Google Maps looking in the race direction. The imagery may be a few years old.')}</div></div>`;
 }
 
+
+/* ===================== Ruten forklaret (automatisk analyse af GPX) ===================== */
+function rtEleAt(rt, km){
+  const d = rt.d, n = d.length; if(km <= d[0]) return rt.ele[0]; if(km >= d[n-1]) return rt.ele[n-1];
+  let lo=0, hi=n-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(d[m] <= km) lo=m; else hi=m }
+  const t = (km-d[lo])/((d[hi]-d[lo])||1); return rt.ele[lo]+(rt.ele[hi]-rt.ele[lo])*t;
+}
+const pctFmt = v => LANG==='en' ? v.toFixed(1) : v.toFixed(1).replace('.',',');
+// Stigninger: mindst 15 hm, 250 m og 2,5 % i snit. Små dyk (<8 m) bryder ikke en stigning.
+function routeClimbs(rt){
+  if(!rt?.ele?.length || rt.ele.length < 10) return [];
+  const step = 0.05, D = rt.d.at(-1), n = Math.floor(D/step)+1;
+  const raw = Array.from({length:n}, (_,k)=>rtEleAt(rt, k*step));
+  const e = raw.map((_,k)=>{ let s=0,c=0; for(let j=Math.max(0,k-2); j<=Math.min(n-1,k+2); j++){ s+=raw[j]; c++ } return s/c });
+  const out = []; let i = 0;
+  while(i < n-1){
+    if(e[i+1] <= e[i]){ i++; continue }
+    let start = i, top = i, j = i;
+    while(j < n-1){ j++; if(e[j] > e[top]) top = j; else if(e[top]-e[j] > Math.max(8, 0.15*(e[top]-e[start]))) break }
+    while(start < top-2 && e[start+2]-e[start] < 2) start++;          // skær flad tilkørsel væk
+    const gain = e[top]-e[start], len = (top-start)*step;
+    if(gain >= 15 && len >= 0.25 && gain/(len*1000) >= 0.025){
+      let mx = 0; for(let k=start; k+4<=top; k++) mx = Math.max(mx, (e[k+4]-e[k])/200*100);
+      if(top-start < 4) mx = gain/(len*10);
+      out.push({a:+(start*step).toFixed(2), b:+(top*step).toFixed(2), len, gain:Math.round(gain), avg:gain/(len*10), max:Math.max(mx, gain/(len*10))});
+    }
+    i = Math.max(top, i+1);
+  }
+  return out;
+}
+// Skarpe sving i de sidste km (vinkel ≥ 45°), samlet pr. sving
+function routeTurns(rt, lastKm=10){
+  if(!rt?.d?.length || rt.d.length < 10) return [];
+  const D = rt.d.at(-1), dif = (a,b) => ((b-a+540)%360)-180, out = [];
+  for(let x = Math.max(0.1, D-lastKm); x <= D-0.05; x += 0.02){
+    const p0 = rtAt(rt, x-0.06), p1 = rtAt(rt, x), p2 = rtAt(rt, x+0.06); if(hav(p0,p1) < 20 || hav(p1,p2) < 20) continue;
+    const dd = dif(bearing(p0,p1), bearing(p1,p2)); if(Math.abs(dd) < 45) continue;
+    const last = out.at(-1); if(last && x - last.x < 0.15){ if(Math.abs(dd) > Math.abs(last.dd)) Object.assign(last, {x, dd}); continue }
+    out.push({x, dd});
+  }
+  return out.map(t=>({...t, toGo:Math.round((D-t.x)*1000/10)*10, angle:Math.min(180, Math.round(Math.abs(t.dd)/15)*15), right:t.dd>0}));
+}
+const climbLabel = c => `${fmtKm(c.len)} km ${_('à','at')} ${pctFmt(c.avg)} % · max ${Math.round(c.max)} %`;
+const turnLabel = t => `${t.angle}° ${t.right?_('til højre','right'):_('til venstre','left')} – ${t.toGo>=1000 ? fmtKm(t.toGo/1000)+' km' : t.toGo+' m'} ${_('før mål','from the finish')}`;
+function finaleProfile(rt, turns){
+  const D = rt.d.at(-1), a = Math.max(0, D-5), W = 320, H = 110, n = 100;
+  const xs = Array.from({length:n+1}, (_,k)=>a + (D-a)*k/n), es = rt.ele?.length ? xs.map(x=>rtEleAt(rt,x)) : xs.map(()=>0);
+  const lo = Math.min(...es), hi = Math.max(...es), span = Math.max(8, hi-lo), X = x => (x-a)/(D-a)*W, Y = v => H-14-(v-lo)/span*(H-30);
+  const path = xs.map((x,k)=>`${k?'L':'M'}${X(x).toFixed(1)},${Y(es[k]).toFixed(1)}`).join(' ');
+  const marks = [1,0.5,0.2].filter(o=>D-o>a).map(o=>`<line x1="${X(D-o)}" x2="${X(D-o)}" y1="6" y2="${H-14}" stroke="#bbb" stroke-dasharray="3 3"/>${o===0.2?'':`<text x="${X(D-o)+3}" y="14" font-size="9" fill="#888">${o>=1?'1 km':'500 m'}</text>`}`).join('');
+  const tm = turns.filter(t=>t.x>a).map(t=>`<text x="${X(t.x)}" y="${Y(rtEleAt(rt,t.x))-8}" font-size="14" text-anchor="middle">${t.right?'↱':'↰'}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="finprof"><path d="${path} L${W},${H-14} L0,${H-14} Z" fill="rgba(226,35,26,.12)"/><path d="${path}" fill="none" stroke="var(--red)" stroke-width="2"/>${marks}${tm}
+    <text x="2" y="${H-2}" font-size="9" fill="#888">${_('5 km til mål','5 km to go')}</text><text x="${W-2}" y="${H-2}" font-size="9" fill="#888" text-anchor="end">🏁</text></svg>`;
+}
+function insightCard(r){
+  const rt = S.routes[r.id]; if(!rt?.d?.length) return '';
+  const ds = ctx.role==='ds'; const climbs = routeClimbs(rt), turns = routeTurns(rt, 10);
+  const add = (km, type, text, stem) => ds && !isPast(r) ? `<div class="insbtns"><button class="iconbtn" title="${_('Nøglesituation','Key moment')}" data-act="ksauto" data-id="${r.id}" data-v="${esc(JSON.stringify({km:fmtKm(km), type, text}))}">＋</button><button class="iconbtn" title="${_('Frempind','Stem')}" data-act="stemadd" data-id="${r.id}" data-v="${esc(JSON.stringify({km:fmtKm(km), text:stem}))}">🏷</button></div>` : '';
+  const total = Math.round(rt.gain || climbs.reduce((s,c)=>s+c.gain,0)), hard = [...climbs].sort((x,y)=>y.max-x.max)[0];
+  return `<div class="card insight"><div class="kicker" style="color:var(--red)">🧭 ${_('Ruten forklaret','The route explained')}</div>
+    <p class="small muted" style="margin:6px 0 10px">${fmtKm(rt.d.at(-1))} km · ${total} hm · ${climbs.length} ${climbs.length===1?_('stigning','climb'):_('stigninger','climbs')}${hard?` · ${_('stejleste','steepest')} ${Math.round(hard.max)} % ${_('ved km','at km')} ${fmtKm(hard.a)}`:''}${ds&&!isPast(r)?`<br>${_('＋ = nøglesituation · 🏷 = frempind-strimlen','＋ = key moment · 🏷 = stem sticker')}`:''}</p>
+    ${climbs.length ? `<div class="small" style="font-weight:700;margin-bottom:4px">⛰️ ${_('Stigninger','Climbs')}</div>${climbs.map(c=>`<div class="insrow"><span class="stemkm">km ${fmtKm(c.a)}</span><span class="grow">${climbLabel(c)}<span class="small muted"> · +${c.gain} hm</span></span>${add(c.a, 'Bakke', `${fmtKm(c.len)} km à ${pctFmt(c.avg)} %, max ${Math.round(c.max)} %`, `Bakke ${pctFmt(c.avg)} %`)}</div>`).join('')}` : `<p class="small muted">⛰️ ${_('Ingen markante stigninger på ruten.','No significant climbs on the route.')}</p>`}
+    ${turns.length ? `<div class="small" style="font-weight:700;margin:12px 0 4px">↪️ ${_('Skarpe sving – sidste 10 km','Sharp turns – last 10 km')}</div>${turns.map(t=>`<div class="insrow"><span class="stemkm">km ${fmtKm(t.x)}</span><span class="grow">${t.right?'↱':'↰'} ${turnLabel(t)}</span>${add(t.x, 'Teknisk sving', `${t.angle}° ${t.right?'højresving':'venstresving'} ${t.toGo} m før mål`, `Sving ${t.right?'højre':'venstre'}`)}</div>`).join('')}` : ''}
+    <div class="small" style="font-weight:700;margin:14px 0 6px">🏁 ${_('Kend finalen – sidste 5 km','Know the finale – last 5 km')}</div>
+    <div class="finmap" data-race="${r.id}"></div>
+    ${finaleProfile(rt, turns)}
+    <p class="hint" style="margin-top:4px">${_('Indsnævringer og vejbelægning kan ikke ses i en GPX – brug Street View herunder.','Road narrowings and surface cannot be seen in a GPX – use Street View below.')}</p>
+    ${finishRow(r)}
+  </div>`;
+}
+const finMaps = [];
+async function initFinMaps(){
+  finMaps.splice(0).forEach(m=>{ try{ m.remove() }catch{} });
+  const els = [...document.querySelectorAll('.finmap[data-race]')]; if(!els.length) return;
+  try{ await loadLeaflet() }catch{ els.forEach(el=>el.remove()); return }
+  const LF = window.L, color = getComputedStyle(document.documentElement).getPropertyValue('--red').trim() || '#e2231a';
+  els.forEach(el=>{
+    if(!el.isConnected) return; const rt = S.routes[el.dataset.race]; if(!rt) return;
+    const D = rt.d.at(-1), a = Math.max(0, D-5);
+    const ll = rt.lat.map((x,i)=>[x, rt.lon[i]]).filter((_,i)=>rt.d[i] >= a); const s = rtAt(rt, a); ll.unshift([s.lat, s.lon]);
+    const map = LF.map(el, {scrollWheelZoom:false, zoomControl:false, attributionControl:true}); finMaps.push(map);
+    LF.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18, attribution:'© OpenStreetMap'}).addTo(map);
+    const line = LF.polyline(ll, {color, weight:5, opacity:.9}).addTo(map);
+    [1,0.5,0.2].forEach(o=>{ if(D-o<=a) return; const p = rtAt(rt, D-o); LF.circleMarker([p.lat,p.lon], {radius:5, color:'#fff', weight:2, fillColor:'#15171c', fillOpacity:1}).addTo(map).bindTooltip(o>=1?'1 km':o*1000+' m') });
+    routeTurns(rt, 5).forEach(t=>{ const p = rtAt(rt, t.x); LF.marker([p.lat,p.lon], {icon:LF.divIcon({className:'ksmark', html:t.right?'↱':'↰', iconSize:[26,26]})}).addTo(map).bindTooltip(turnLabel(t)) });
+    LF.circleMarker(ll.at(-1), {radius:8, color:'#fff', weight:2, fillColor:'#17a864', fillOpacity:1}).addTo(map).bindTooltip('🏁');
+    map.fitBounds(line.getBounds(), {padding:[16,16]});
+  });
+}
+
+/* ===================== Tøj- og pakkeliste efter vejret ===================== */
+function wxSummary(d){
+  const s = d?.samples||[]; if(!s.length) return null;
+  const tps = s.map(x=>x.tp).filter(x=>x!=null), prs = s.map(x=>x.pr||0);
+  const rainAt = s.find(x=>(x.pr||0) >= 0.2);
+  return {tmin: tps.length?Math.min(...tps):null, tmax: tps.length?Math.max(...tps):null, rain: Math.max(...prs) >= 0.2, rainAt: rainAt?.t||null,
+    ws: Math.max(...s.map(x=>x.ws||0)), wg: Math.max(...s.map(x=>x.wg||0)), example: d.kind==='example'};
+}
+function packItems(w){
+  const L_ = []; const add = (k, t, why) => L_.push([k, t, why]);
+  if(w){
+    const T = w.tmin ?? 15, Tx = w.tmax ?? T;
+    if(T < 6){ add('vinter', _('Vintertights eller benvarmere','Winter tights or leg warmers'), `${Math.round(T)} °C`); add('vhandsker', _('Vinterhandsker','Winter gloves'), `${Math.round(T)} °C`); add('overtraek', _('Skoovertræk','Overshoes'), `${Math.round(T)} °C`); add('hue', _('Tynd hue under hjelmen','Thin cap under the helmet'), `${Math.round(T)} °C`) }
+    else if(T < 12){ add('benv', _('Ben- eller knævarmere','Leg or knee warmers'), `${Math.round(T)} °C`); if(T < 9) add('lhandsker', _('Lange handsker','Long-finger gloves'), `${Math.round(T)} °C`) }
+    if(T < 16) add('armv', _('Armvarmere (kan rulles ned)','Arm warmers (roll them down)'), `${Math.round(T)} °C`);
+    if(T < 12 || w.ws >= 8) add('vest', _('Vindvest','Wind vest'), T < 12 ? `${Math.round(T)} °C` : `${_('vind','wind')} ${Math.round(w.ws)} m/s`);
+    if(w.rain){ add('regn', _('Regnvest eller regnjakke','Rain vest or rain jacket'), w.rainAt ? `${_('regn fra kl.','rain from')} ${w.rainAt}` : _('regn','rain'));
+      add('glas', _('Klare eller gule brilleglas','Clear or yellow lenses'), _('regn','rain')); add('xhandsker', _('Ekstra par handsker i bilen','Spare gloves in the car'), _('regn','rain')); add('sokker', _('Tørre sokker til efter løbet','Dry socks for afterwards'), _('regn','rain')) }
+    if(w.wg >= 12) add('faelg', _('Lavere fælgprofil, hvis du har valget','Shallower rims if you have the choice'), `${_('stød','gusts')} ${Math.round(w.wg)} m/s`);
+    if(Tx >= 22){ add('dunk3', _('Ekstra dunk + elektrolytter','Extra bottle + electrolytes'), `${Math.round(Tx)} °C`); add('sol', _('Solcreme','Sunscreen'), `${Math.round(Tx)} °C`) }
+  }
+  add('dragt', _('Holddragt (trøje + bukser)','Team kit (jersey + shorts)'), '');
+  add('efter', _('Varmt, tørt tøj til efter løbet','Warm, dry clothes for after the race'), '');
+  add('restit', _('Mad/drik til lige efter løbet','Food/drink right after the race'), '');
+  add('vaerktoej', _('Pumpe og værktøj i bilen','Pump and tools in the car'), '');
+  return L_;
+}
+function packHtml(r, d, status){
+  const rid = ctx.riderId, e = entry(r.id, rid), got = new Set(e.pack||[]); const Dk = `entries|${r.id}__${rid}`;
+  const w = wxSummary(d); const items = packItems(w); const done = items.filter(x=>got.has(x[0])).length;
+  const head = w ? `🌡 ${Math.round(w.tmin)}–${Math.round(w.tmax)} °C · ${w.rain ? `🌧 ${w.rainAt?_('regn fra kl.','rain from')+' '+w.rainAt:_('regn','rain')}` : `☀️ ${_('tørt','dry')}`} · 🌬️ ${Math.round(w.ws)} m/s${w.wg?`, ${_('stød','gusts')} ${Math.round(w.wg)}`:''}${w.example?` <span class="tag">${_('eksempel','example')}</span>`:''}`
+    : status==='far' ? _('Vejret kommer 14 dage før løbet – listen bliver tilpasset, når prognosen er klar.','The weather arrives 14 days before the race – the list adapts once the forecast is ready.')
+    : status==='loading' ? _('Henter vejret …','Loading the weather …') : _('Når DS har uploadet ruten, tilpasses listen efter vejret.','Once the DS has uploaded the route, the list adapts to the weather.');
+  return `<div class="row"><h3 class="grow" style="font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:24px;margin:0">🎒 ${_('Tøj & pakkeliste','Clothing & packing list')}</h3><b style="font-family:var(--cond);font-size:22px">${done}/${items.length}</b></div>
+    <p class="small muted" style="margin:6px 0 10px">${head}</p>
+    ${items.map(([k,l,why])=>`<button class="check ${got.has(k)?'on':''}" data-act="pack" data-doc="${Dk}" data-v="${k}"><span class="box">${got.has(k)?'✓':''}</span><span class="t">${esc(l)}${why?` <span class="small muted">· ${esc(why)}</span>`:''}</span></button>`).join('')}`;
+}
+function packCard(r){
+  if(!ctx.riderId) return '';
+  return S.routes[r.id] ? `<div class="card packbox" data-wind="${r.id}" data-wv="pack">${packHtml(r, WX[r.id]?.data, WX[r.id]?.status)}</div>` : `<div class="card packbox">${packHtml(r, null, '')}</div>`;
+}
+
+/* ===================== Dæktryk-beregner ===================== */
+// Udgangspunkt efter dækbredde og belastning pr. hjul (kalibreret mod gængse beregnere). Vægten gemmes kun på telefonen.
+const TIRE_SURF = [['god', 'God asfalt', 1], ['slidt', 'Slidt asfalt', .96], ['brosten', 'Brosten', .88], ['grus', 'Grus', .82]];
+const TIRE_SETUP = [['tl', 'Tubeless', 1], ['latex', 'Latex/TPU-slange', 1.02], ['butyl', 'Butyl-slange', 1.04]];
+function tireCfg(){ let c = {}; try{ c = JSON.parse(localStorage.getItem('rb_tire')||'{}') }catch{} return {kg:c.kg??'', bike:c.bike??8, w:c.w??28, rim:c.rim??21, setup:c.setup??'tl', hookless:!!c.hookless, surf:c.surf??'god', wet:c.wet} }
+function tireSave(c){ try{ localStorage.setItem('rb_tire', JSON.stringify(c)) }catch{} }
+function tireCalc(c, wetAuto){
+  const kg = Number(String(c.kg).replace(',','.')); if(!(kg>=30 && kg<=130)) return null;
+  const sys = kg + Number(c.bike||8), w = Number(c.w) + (Number(c.rim)-19)*0.4;  // fælgen gør dækket lidt bredere
+  const base = load => 69.6 * Math.pow(load, 0.35) / Math.pow(w, 1.2);
+  const f = (TIRE_SURF.find(x=>x[0]===c.surf)||TIRE_SURF[0])[2] * (TIRE_SETUP.find(x=>x[0]===c.setup)||TIRE_SETUP[0])[2] * ((c.wet ?? wetAuto) ? .95 : 1);
+  let fr = base(sys*0.42)*f, re = base(sys*0.58)*f; let capped = false;
+  if(c.hookless && re > 5){ re = 5; capped = true } if(c.hookless && fr > 5){ fr = 5; capped = true }
+  const r05 = v => Math.round(v*20)/20;
+  return {fr:r05(fr), re:r05(re), frPsi:Math.round(fr*14.504), rePsi:Math.round(re*14.504), capped, w};
+}
+function tireHtml(r){
+  const c = tireCfg(); const wetAuto = !!wxSummary(r ? WX[r.id]?.data : null)?.rain; const res = tireCalc(c, wetAuto);
+  const chips = (k, opts) => opts.map(([v,l])=>`<button class="chip ${String(c[k])===String(v)?'on':''}" data-act="tire" data-k="${k}" data-v="${v}">${l}</button>`).join('');
+  const num = v => LANG==='en' ? v.toFixed(2) : v.toFixed(2).replace('.',',');
+  return `<div class="row"><h3 class="grow" style="font-family:var(--cond);font-weight:800;text-transform:uppercase;font-size:24px;margin:0">🛞 ${_('Dæktryk','Tyre pressure')}</h3></div>
+    <div class="row" style="gap:8px;margin-top:8px"><div class="grow"><label class="lbl">${_('Din vægt','Your weight')} <small>(kg)</small></label><input type="text" inputmode="decimal" id="tirekg" value="${esc(c.kg)}" placeholder="fx 68"></div>
+      <div class="grow"><label class="lbl">${_('Cykel + udstyr','Bike + gear')} <small>(kg)</small></label><input type="text" inputmode="decimal" id="tirebike" value="${esc(c.bike)}"></div></div>
+    <label class="lbl">${_('Dækbredde','Tyre width')}</label><div class="chips">${chips('w', [[25,'25 mm'],[28,'28 mm'],[30,'30 mm'],[32,'32 mm']])}</div>
+    <label class="lbl">${_('Fælg, indvendig bredde','Rim, internal width')}</label><div class="chips">${chips('rim', [[19,'19 mm'],[21,'21 mm'],[23,'23 mm'],[25,'25 mm']])}</div>
+    <label class="lbl">${_('Opsætning','Setup')}</label><div class="chips">${chips('setup', TIRE_SETUP.map(x=>[x[0], _(x[1], x[1]==='Butyl-slange'?'Butyl tube':x[1]==='Latex/TPU-slange'?'Latex/TPU tube':x[1])]))}<button class="chip ${c.hookless?'on':''}" data-act="tire" data-k="hookless" data-v="${c.hookless?'':'1'}">Hookless</button></div>
+    <label class="lbl">${_('Underlag','Surface')}</label><div class="chips">${chips('surf', TIRE_SURF.map(x=>[x[0], _(x[1], {God:'Good tarmac',Slidt:'Rough tarmac',Brosten:'Cobbles',Grus:'Gravel'}[x[1].split(' ')[0]])]))}<button class="chip ${(c.wet ?? wetAuto)?'on':''}" data-act="tire" data-k="wet" data-v="${(c.wet ?? wetAuto)?'0':'1'}">🌧 ${_('Vådt','Wet')}${c.wet==null && wetAuto?' (auto)':''}</button></div>
+    <div class="tireout">${tireOut(r)}</div>
+    <p class="hint" style="margin-top:8px">${_('Et udgangspunkt – tjek altid max tryk på dæk og fælg, og justér efter følelsen. Silca og andre har mere detaljerede beregnere. Din vægt gemmes kun på denne telefon.','A starting point – always check the max pressure on tyre and rim, and adjust to feel. Silca and others have more detailed calculators. Your weight is only stored on this phone.')}</p>`;
+}
+function tireOut(r){
+  const c = tireCfg(); const wetAuto = !!wxSummary(r ? WX[r.id]?.data : null)?.rain; const res = tireCalc(c, wetAuto);
+  const num = v => LANG==='en' ? v.toFixed(2) : v.toFixed(2).replace('.',',');
+  return `${res ? `<div class="tireres"><div><span>${_('For','Front')}</span><b>${num(res.fr)} bar</b><small>${res.frPsi} psi</small></div><div><span>${_('Bag','Rear')}</span><b>${num(res.re)} bar</b><small>${res.rePsi} psi</small></div></div>
+      ${res.capped?`<p class="hint" style="color:var(--red)">${_('Hookless: max 5 bar (72,5 psi) – trykket er sat ned til grænsen.','Hookless: max 5 bar (72.5 psi) – pressure capped at the limit.')}</p>`:''}`
+      : `<p class="hint" style="margin-top:12px">${_('Skriv din vægt for at få et forslag.','Enter your weight to get a suggestion.')}</p>`}`;
+}
+const tireCard = r => `<div class="card tirebox" data-tire="${r?.id||''}">${tireHtml(r)}</div>`;
+
+/* ===================== Min udvikling ===================== */
+const baseName = n => String(n||'').toLowerCase().replace(/\b(19|20)\d\d\b/g,'').replace(/[^a-zæøå0-9]+/g,' ').trim();
+function devData(rid){
+  const rows = S.races.filter(r=>isPast(r)).sort((a,b)=>a.date.localeCompare(b.date)).map(r=>({r, e:entry(r.id, rid)})).filter(x=>x.e && (x.e.scoreOwn!=null || x.e.ride || x.e.placement));
+  return rows;
+}
+function devLine(rows, keys){
+  const W = 320, H = 130, n = rows.length; if(n < 2) return '';
+  const X = i => 14 + i*(W-28)/(n-1), Y = v => H-18-(v-1)/9*(H-34);
+  const cols = {scoreOwn:'var(--red)', scoreTeam:'#1e90ff', scoreCoop:'#17a864'};
+  const lines = keys.map(k=>{ const pts = rows.map((x,i)=>x.e[k]!=null ? [X(i), Y(x.e[k])] : null).filter(Boolean); if(pts.length<2) return '';
+    return `<path d="${pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}" fill="none" stroke="${cols[k]}" stroke-width="2.5" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${cols[k]}"/>`).join('')}` }).join('');
+  const grid = [1,5,10].map(v=>`<line x1="10" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eee"/><text x="0" y="${Y(v)+3}" font-size="9" fill="#999">${v}</text>`).join('');
+  const lbl = rows.map((x,i)=>`<text x="${X(i)}" y="${H-3}" font-size="8.5" fill="#888" text-anchor="middle">${esc((x.r.short||x.r.name).split(' ')[0].slice(0,9))}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="devchart">${grid}${lines}${lbl}</svg>`;
+}
+const devAvg = a => { const v = a.filter(x=>x!=null&&isFinite(x)); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null };
+const dec1 = v => { const t = (Math.round(v*10)/10).toString(); return LANG==='en' ? t : t.replace('.',',') };
+// ▲ = bedre, ▼ = dårligere (better = -1 når lavere er bedre, fx placering)
+function trendTag(a, b, unit='', better=1){ if(a==null||b==null||isNaN(a)||isNaN(b)) return ''; const d = b-a; if(Math.abs(d) < 0.05*Math.max(1,Math.abs(a))) return `<span class="tag">→ ${_('stabil','steady')}</span>`;
+  const up = d*better > 0, n = Math.abs(d) < 3 ? dec1(Math.abs(d)) : Math.round(Math.abs(d)); return `<span class="tag" style="background:${up?'#e3f6ea':'#fde8e7'};color:${up?'#12924f':'#c0261c'}">${up?'▲':'▼'} ${n}${unit}</span>` }
+function vDev(){
+  const rid = ctx.riderId, me = rider(rid); if(!me) return vRiderHome();
+  const rows = devData(rid), scored = rows.filter(x=>x.e.scoreOwn!=null), rides = rows.filter(x=>x.e.ride);
+  const half = Math.max(1, Math.floor(scored.length/2)), early = devAvg(scored.slice(0,half).map(x=>x.e.scoreOwn)), late = devAvg(scored.slice(-Math.min(3,scored.length)).map(x=>x.e.scoreOwn));
+  const places = rows.map(x=>parseInt(x.e.placement)).filter(x=>x>0), best = places.length ? Math.min(...places) : null;
+  // nøglesituationer, man ramte hårdt
+  const ksHits = rides.map(x=>{ const k = rideKs(x.e.ride, x.r); return {r:x.r, n:k.length, hit:k.filter(y=>y.hard).length} }).filter(x=>x.n);
+  // samme løb året før
+  const pairs = rows.map(x=>{ const y = new Date(x.r.date).getFullYear(); const prev = rows.find(o=>o!==x && baseName(o.r.name)===baseName(x.r.name) && new Date(o.r.date).getFullYear()===y-1); return prev ? {now:x, prev} : null }).filter(Boolean);
+  const metric = rd => rd ? (rd.hasPw ? {v:rd.np||rd.pw, u:'W', fin:rd.thirds?.[2]?.pw} : rd.hasHr ? {v:rd.hr, u:'bpm', fin:rd.thirds?.[2]?.hr} : {v:rd.spd, u:_('km/t','km/h'), fin:rd.thirds?.[2]?.spd}) : null;
+  const back = L.rHome();
+  return `${topbar()}<div class="wrap"><div class="sec">
+    <a class="back" style="color:var(--muted)" href="${back}">‹ ${_('Mine løb','My races')}</a>
+    <h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:10px 0 4px;font-size:32px;line-height:1">📈 ${_('Min udvikling','My progress')}</h2>
+    <p class="small muted" style="margin:0 0 12px">${_('Kun du og din DS ser dine tal.','Only you and your DS see your numbers.')}</p>
+    ${!rows.length ? `<div class="card small muted">${_('Når du har kørt og evalueret dine første løb, kommer din udvikling her.','Once you have raced and evaluated your first races, your progress shows up here.')}</div>` : `
+    <div class="card"><div class="stat"><div><b>${rows.length}</b><span>${_('løb','races')}</span></div><div><b>${best?best+'.':'–'}</b><span>${_('bedste placering','best placing')}</span></div><div><b>${late!=null?dec1(late):'–'}</b><span>${_('egen indsats, seneste','own effort, latest')}</span></div></div>
+      ${early!=null && late!=null && scored.length>=3 ? `<p class="small" style="margin:10px 0 0">${_('Egen indsats','Own effort')}: ${dec1(early)} → ${dec1(late)} ${trendTag(early, late)}</p>`:''}</div>
+    ${scored.length>=2 ? `<div class="card"><b>${_('Mine vurderinger','My ratings')}</b><span class="small muted"> (1–10)</span>${devLine(scored, ['scoreOwn','scoreTeam','scoreCoop'])}
+      <div class="small" style="display:flex;gap:12px;flex-wrap:wrap"><span><i class="dot" style="display:inline-block;margin-right:5px;background:var(--red)"></i>${_('Egen indsats','Own effort')}</span><span><i class="dot" style="display:inline-block;margin-right:5px;background:#1e90ff"></i>${_('Holdets indsats','Team effort')}</span><span><i class="dot" style="display:inline-block;margin-right:5px;background:#17a864"></i>${_('Samarbejde','Teamwork')}</span></div></div>` : ''}
+    ${rides.length ? `<div class="card"><b>${_('Mine ture','My rides')}</b><span class="small muted"> · ${_('finalen = sidste tredjedel','finale = last third')}</span>
+      <div class="devtab"><div class="h"><span>${_('Løb','Race')}</span><span>${_('km/t','km/h')}</span><span>${rides.some(x=>x.e.ride.hasPw)?'NP':'Puls'}</span><span>${_('Finale','Finale')}</span></div>
+      ${rides.map((x,i)=>{ const m = metric(x.e.ride), pm = i ? metric(rides[i-1].e.ride) : null; return `<div><span>${esc((x.r.short||x.r.name).slice(0,14))} <small class="muted">${String(x.r.date).slice(2,4)}</small></span><span>${x.e.ride.spd!=null?dec1(x.e.ride.spd):'–'}</span><span>${m?.v??'–'} ${m?.u&&m.v?`<small>${m.u}</small>`:''}</span><span>${m?.fin??'–'} ${pm?trendTag(pm.fin, m.fin):''}</span></div>` }).join('')}</div></div>` : ''}
+    ${ksHits.length ? `<div class="card"><b>${_('Mine nøglesituationer','My key moments')}</b><p class="small muted" style="margin:4px 0 8px">${_('Kørte du hårdt, hvor holdet havde planlagt det?','Did you go hard where the team had planned it?')}</p>
+      ${ksHits.map(x=>`<div class="insrow"><span class="grow">${esc(x.r.name)} <small class="muted">${String(x.r.date).slice(0,4)}</small></span><b>${x.hit}/${x.n}</b><span class="tag" style="margin-left:6px">${x.hit===x.n?'💪':x.hit?'👍':'🔄'}</span></div>`).join('')}</div>` : ''}
+    ${pairs.length ? `<div class="card"><b>🔁 ${_('Samme løb året før','Same race the year before')}</b>${pairs.map(({now,prev})=>{ const a = metric(prev.e.ride), b = metric(now.e.ride);
+      return `<div class="pair"><div class="small" style="font-weight:700;margin:10px 0 4px">${esc(now.r.name)}</div><div class="devtab"><div class="h"><span></span><span>${new Date(prev.r.date).getFullYear()}</span><span>${new Date(now.r.date).getFullYear()}</span><span></span></div>
+        <div><span>${_('Placering','Placing')}</span><span>${esc(prev.e.placement||'–')}</span><span>${esc(now.e.placement||'–')}</span><span>${trendTag(parseInt(prev.e.placement)||null, parseInt(now.e.placement)||null, '', -1)}</span></div>
+        <div><span>${_('Egen indsats','Own effort')}</span><span>${prev.e.scoreOwn??'–'}</span><span>${now.e.scoreOwn??'–'}</span><span>${trendTag(prev.e.scoreOwn, now.e.scoreOwn)}</span></div>
+        ${a&&b?`<div><span>${b.u==='W'?'NP':b.u==='bpm'?_('Puls','HR'):_('km/t','km/h')}</span><span>${a.v??'–'}</span><span>${b.v??'–'}</span><span>${trendTag(a.v, b.v)}</span></div><div><span>${_('Finale','Finale')}</span><span>${a.fin??'–'}</span><span>${b.fin??'–'}</span><span>${trendTag(a.fin, b.fin)}</span></div>`:''}</div></div>` }).join('')}</div>` : ''}
+    `}
+  </div></div>${homeFab()}${foot()}`;
+}
+
 /* ===================== Layout ===================== */
 function topbar(){
   let pill = '';
@@ -2826,6 +3063,7 @@ function vRiderHome(){
     ${up.slice(n?1:0).map(r=>raceRow(r,L.rRace(r.id),riderStatusTags(r,rid), att(r.id,rid)==='no'?'dim':'')).join('')}
     ${!up.length ? `<div class="card small muted">${S.races.length?'Ingen kommende løb lige nu.':'Din DS har ikke lagt løb ind endnu.'}</div>`:''}`;
   const pastView = `
+    <a class="btn ghost block" style="margin-bottom:10px" href="${L.rDev()}">📈 ${_('Min udvikling','My progress')}</a>
     ${mine.length ? `<div class="card"><div class="row" style="margin-bottom:6px"><b class="grow">Min sæson</b><span class="small muted">Egen indsats (1–10)</span></div><div class="bars">${mine.map(x=>`<div class="b"><em>${x.v}</em><i style="height:${x.v*9}px;background:${x.v>=7?'var(--green)':x.v>=5?'var(--yellow)':'var(--red)'}"></i><span>${esc(x.r.short||x.r.name.split(' ')[0])}</span></div>`).join('')}</div></div>`:''}
     ${past.map(r=>raceRow(r,L.rRace(r.id)+'?tab=efter',riderStatusTags(r,rid), att(r.id,rid)==='no'?'dim':'')).join('') || '<div class="card small muted">Ingen tidligere løb endnu.</div>'}
     ${(()=>{ const ls = past.map(r=>({r,t:entry(r.id,rid).refl3})).filter(x=>x.t); return ls.length ? `<div class="sec"><div class="sech"><h2>Mine læringer</h2><small>${ls.length}</small></div>${ls.map(x=>`<div class="litem"><div>“${esc(x.t)}”</div><div class="who2">${esc(x.r.name)} · ${fmt(x.r.date,{day:'numeric',month:'short',year:'numeric'})}</div></div>`).join('')}</div>` : '' })()}`;
@@ -2915,6 +3153,8 @@ function vRiderRace(raceId, q){
   const Dk = `entries|${eid}`;
   const going = att(raceId,rid);
   const foer = going==='no' ? briefView(r,rid) : `${briefView(r,rid)}
+    ${insightCard(r)}
+    ${isPast(r) ? '' : packCard(r) + tireCard(r)}
     <div class="card"><div class="kicker" style="color:var(--red)">B · Mit eget fokus</div><p class="hint" style="margin-top:6px">${ctx.demo?'I demoen kan alle se det. ':''}Kun dig og din DS ser det. Ét konkret fokuspunkt slår fem gode intentioner.</p>
       <textarea data-doc="${Dk}" data-f="focus" placeholder="Skriv dit personlige mål her…">${esc(e.focus)}</textarea>
       <div class="chips" style="margin-top:10px">${FOCUS_SUGGEST.map(s=>`<button class="chip add" data-act="appendfocus" data-doc="${Dk}" data-v="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>
@@ -3029,6 +3269,7 @@ function dsBriefEdit(r){
     ${ks.length<6?`<div class="chips" style="margin-top:6px">${KS_TYPES.map(([e,t])=>`<button class="chip add" data-act="addks" data-id="${r.id}" data-v="${t}">${e} ${t}</button>`).join('')}</div>`:'<p class="hint">Max 6 – vælg de vigtigste.</p>'}
     ${openSugg(r.id).length ? `<div class="sugbox"><b class="small">💡 Forslag fra rytterne (${openSugg(r.id).length})</b><p class="hint" style="margin:2px 0 0">Sæt de bedste ind i planen med ét tryk – eller afvis dem.</p>${openSugg(r.id).map(sg=>suggRow(sg, null, true)).join('')}</div>` : '<p class="hint" style="margin-top:10px">💡 Rytterne kan foreslå nøglesituationer – de dukker op her.</p>'}
   </div>
+  ${insightCard(r)}
   <div class="card"><div class="kicker" style="color:var(--red)">Vores plan for løbet</div>
     <label class="lbl">⚡ Hvornår tager vi initiativ?</label><textarea data-doc="${Db}" data-f="planInitiative" placeholder="fx Vi angriber i sidevinden efter km 60…">${esc(b.planInitiative)}</textarea>
     <label class="lbl">✋ Hvornår venter vi?</label><textarea data-doc="${Db}" data-f="planWait" placeholder="fx Ingen jagt på tidlige udbrud før fødezonen…">${esc(b.planWait)}</textarea>
@@ -3393,6 +3634,7 @@ function demoOps(){
     t = t.replace(/§id(\d)§/g, (_,k)=>slot(+k).id).replace(/§nm(\d)§/g, (_,k)=>slot(+k).name.split(' ')[0]);
     return JSON.parse(t) };
   const races = [
+    {id:'odder-2025',name:'Kvickly Odder Løb',short:'Odder',date:'2025-09-07',location:'Odder',profile:['Kuperet'],distance:'98',home:true,info:'Sidste års hjemmeløb.'},
     {id:'himmelfart-2026',name:'Tour de Himmelfart',short:'Himmelfart',date:'2026-05-14',endDate:'2026-05-17',location:'',profile:['Etapeløb'],distance:'',info:'Etapeløb over Kristi Himmelfart – fire dage, fire etaper.'},
     {id:'bording-2026',name:'Bording Cup – Kolding',short:'Bording',date:'2026-06-14',location:'Kolding',profile:['Kuperet'],distance:''},
     {id:'dm-tt-2026',name:'DM Enkeltstart U19',short:'DM ITT',date:'2026-06-26',location:'Herning',profile:['Enkeltstart','Fladt'],distance:'',info:'DM 2026 i Herning. Opvarmning på rulle – vær ved rampen 10 min før starttid.'},
@@ -3404,6 +3646,7 @@ function demoOps(){
   const briefs = {
     'dm-tt-2026':{goal:'Alle kører deres egen bedste tid – og Charlie går efter top 10.',freeRace:true,keySituations:[{km:'2',type:'Teknisk sving',text:'90-graders sving ud af byen – brems før, ikke i svinget'},{km:'12',type:'Sidevind',text:'Åben strækning med sidevind – lav position, hold watt'},{km:'',type:'Finale',text:'Sidste 2 km let op – gem 5% til her'}],planInitiative:'Start kontrolleret – første 3 min under tærskel.',planWait:'',planFinale:'Tøm tanken fra 2 km-skiltet.',teamResult:'9. plads',bestPlace:9,followedPlan:'Ja',evalNotes:'Flot disciplineret pacing. Charlie tæt på top 10-målet. Flere åbnede for hårdt de første 2 km – det arbejder vi med på bane.'},
     'dm-rr-2026':{dsLearn:[{id:'d1',text:'Vi var for langt tilbage, da toget skulle samles – positionering før sidste omgang skal trænes.',ts:0,by:'DS'}],goal:'Én i top 15 og aktiv i løbet – vi skal ses i udbruddene.',roles:[{riderId:'r-hjalte',task:'Gå med i udbrud',note:'første 40 km'},{riderId:'r-christian',task:'Lead-out',note:'for Jens Christian'},{riderId:'r-holger',task:'Positionering før nøglepunkt',note:'før hver gentagelse af bakken'},{riderId:'r-jens',task:'Køre finale'}],keySituations:[{km:'',type:'Bakke',text:'Bakken på omgangen – placér dig i top 20 inden foden'},{km:'',type:'Smal vej',text:'Indsnævring efter rundkørslen – feltet strækkes'},{km:'',type:'Fødezone',text:'Efter målstregen – vær klar med musette'},{km:'',type:'Finale',text:'Sidste omgang: toget samles inden 3 km'}],planInitiative:'Hjalte går med i alle tidlige udbrudsforsøg indtil vi er repræsenteret.',planWait:'Ingen jagt på udbrud før sidste 3 omgange – lad de store hold arbejde.',planFinale:'Christian trækker Jens Christian op til 400 m. Mathias er plan B hvis det bliver hårdt.',teamResult:'12. plads',bestPlace:12,followedPlan:'Delvist',evalNotes:'Hjalte var med i udbruddet i 35 km – præcis som planlagt. Vi mistede positionen før sidste gang op ad bakken, så leadout’et blev aldrig samlet. Positionering er næste sæsons fokus.'},
+    'odder-2025':{goal:'Én i top 10 på hjemmebane.',keySituations:[{km:'6',type:'Bakke',text:'Stigningen ud af byen – her deles feltet'},{km:'48',type:'Sidevind',text:'Kystvejen – vind fra vest'},{km:'96',type:'Finale',text:'Sidste stigning 2 km fra mål'}],teamResult:'7. plads',bestPlace:7,followedPlan:'Delvist',evalNotes:'Vi var med, men for passive i finalen.'},
     'odder-2026':{dsLearn:[{id:'d2',text:'Når vi kører samlet og modigt, er vi med i kampen om sejren – sådan vil vi køre alle hjemmeløb.',ts:0,by:'DS'}],goal:'Vind vores hjemmeløb – kør offensivt fra start.',roles:[{riderId:'r-mads',task:'Køre finale',note:'angreb på sidste stigning'},{riderId:'r-mathias',task:'Køre finale',note:'plan B ved spurt'},{riderId:'r-nikolaj',task:'Dække udbrud'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'6',type:'Bakke',text:'Stigningen ud af byen – her deles feltet'},{km:'48',type:'Sidevind',text:'Kystvejen – vind fra vest'},{km:'96',type:'Finale',text:'Sidste stigning 2 km fra mål'}],planInitiative:'Hårdt tempo fra start på stigningen – vi gør løbet svært.',planWait:'Nikolaj dækker – vi lukker ikke selv huller til små udbrud.',planFinale:'Mads angriber på sidste stigning, Mathias sidder på hjul og spurter hvis det samles.',teamResult:'2. plads',bestPlace:2,followedPlan:'Ja',evalNotes:'Mads’ angreb sad lige i skabet – slået i spurten af en på hjul. Holdet kørte samlet og modigt. Stolt af den indsats på hjemmebane!'},
     'himmelfart-2026':{goal:'Top 10 i klassementet med én rytter – og vi lærer at restituere mellem etaperne.',roles:[{riderId:'r-mads',task:'Køre finale',note:'klassementsrytter'},{riderId:'r-holger',task:'Hente dunke'}],keySituations:[{km:'',type:'Bakke',text:'Etape 3 – bakkerne afgør klassementet'}],planInitiative:'Vi kører defensivt på etape 1–2 og angriber på etape 3.',planWait:'Ingen spildte kræfter i sprinterne.',planFinale:'Alle hjælper Mads på bakkeetapen.',teamResult:'4. plads på etape 3',bestPlace:4,followedPlan:'Ja',evalNotes:'Rigtig god holdindsats på bakkeetapen. Restitutionen mellem etaperne var bedre end sidste år.'},
     'bording-2026':{goal:'Én i top 10 – vi vil være aktive fra start.',freeRace:true,keySituations:[{km:'',type:'Sidevind',text:'Åbent stykke efter første runde'}],planInitiative:'Vi skal være med i første udbrud.',planWait:'',planFinale:'Den der føler sig stærkest kører finalen.',teamResult:'19. plads',bestPlace:19,followedPlan:'Nej',evalNotes:'Vi missede splittet i sidevinden og kørte hver for sig resten af løbet. Planen holdt ikke – positionering før sidevind skal trænes.'},
@@ -3423,7 +3666,7 @@ function demoOps(){
   races.forEach(r=>ops.push({path:`${tp}/races/${r.id}`,data:r}));
   Object.entries(B).forEach(([id,b])=>ops.push({path:`${tp}/briefs/${id}`,data:{raceId:id,...b}}));
   const plc = () => { const a = shuffle(Array.from({length:60},(_,i)=>i+1)).slice(0,n).sort((x,y)=>x-y); const o = shuffle(a); if(Math.random()<.5) o[Math.floor(Math.random()*n)]='DNF'; return o };
-  const PAST = ['himmelfart-2026','bording-2026','dm-tt-2026','dm-rr-2026','odder-2026'];
+  const PAST = ['odder-2025','himmelfart-2026','bording-2026','dm-tt-2026','dm-rr-2026','odder-2026'];
   const placements = Object.fromEntries(PAST.map(x=>[x,plc()]));
   const absent = {'himmelfart-2026': riders[n-1].id, 'bording-2026': riders[Math.min(3,n-1)].id};
   const attOps = {};
@@ -3435,7 +3678,8 @@ function demoOps(){
       const skip = (ri===4 && (i===4||i===6));
       const good = ['Ja'].includes(B[race_]?.followedPlan), bad = B[race_]?.followedPlan==='Nej';
       const base = {raceId:race_,riderId:x.id,focus:pick(P.focus),placement:String(placements[race_][i]),checklist:['tilmeldt',...CHECK_BASE.map(c=>c[0])]};
-      if(race_==='odder-2026') base.ride = summarizeRide(rideSeries(demoRideStream(hashStr(x.id+'odder'), 98, [6,48,96], [0.9,0.3,0.6,0.15,0.75,0.4,0.2,0.5,0.35,0.65][i%10])), null, {file:'demo.fit'});
+      const DR_ = {'odder-2025':[98,[6,48,96],-.12], 'bording-2026':[92,[30,70],-.08], 'dm-rr-2026':[118,[40,80,110],-.03], 'odder-2026':[98,[6,48,96],0]}[race_];
+      if(DR_) base.ride = summarizeRide(rideSeries(demoRideStream(hashStr(x.id+race_), DR_[0], DR_[1], Math.max(0.05, [0.9,0.3,0.6,0.15,0.75,0.4,0.2,0.5,0.35,0.65][i%10] + DR_[2]))), null, {file:'demo.fit'});
       if(!skip) Object.assign(base,{refl1:pick(P.r1),refl2:pick(P.r2),refl3:pick(P.r3),scoreOwn:5+Math.floor(R()*5),scoreTeam:(bad?3:5)+Math.floor(R()*5),scoreCoop:(bad?3:good?7:5)+Math.floor(R()*3)});
       ops.push({path:`${tp}/entries/${race_}__${x.id}`,data:base});
     });
@@ -3479,10 +3723,13 @@ function demoRoute(){
   const N = 900, c = {lat:56.92, lon:9.80}, pts = [];
   for(let i=0;i<N;i++){ const t = i/(N-1)*Math.PI*2; const r = 9.5*(1 + .22*Math.sin(3*t+.4) + .08*Math.sin(7*t) + .05*Math.cos(11*t));
     pts.push({lat: c.lat + r*Math.cos(t)/111, lon: c.lon + r*Math.sin(t)/(111*Math.cos(c.lat*Math.PI/180))}) }
+  // Finalen: 700 m mod øst og så et skarpt venstresving de sidste 450 m (så "Ruten forklaret" har et sving at vise)
+  { const e0 = pts.at(-1), cl = Math.cos(c.lat*Math.PI/180); for(let i=1;i<=24;i++) pts.push({lat:e0.lat, lon:e0.lon + i*0.03/(111*cl)});
+    const e1 = pts.at(-1); for(let i=1;i<=15;i++) pts.push({lat:e1.lat + i*0.03/111, lon:e1.lon}) }
   let d=0; pts.forEach((p,i)=>{ if(i) d += hav(pts[i-1], p); p.d = d });
   const k = 98000/d; pts.forEach(p=>{ p.d *= k });
-  pts.forEach(p=>{ const x = p.d/1000; p.ele = 32 + 14*Math.sin(x/9) + 9*Math.sin(x/3.7+1) + 38*Math.exp(-(((x-42)/2.2)**2)) + 22*Math.exp(-(((x-77)/3)**2)) });
-  let gain = 0; for(let i=1;i<N;i++){ const dv = pts[i].ele-pts[i-1].ele; if(dv>0) gain += dv }
+  pts.forEach(p=>{ const x = p.d/1000; p.ele = 32 + 14*Math.sin(x/9) + 9*Math.sin(x/3.7+1) + 30*Math.exp(-(((x-6)/0.45)**2)) + 45*Math.exp(-(((x-42)/0.6)**2)) + 28*Math.exp(-(((x-77)/0.5)**2)) + 26*Math.exp(-(((x-96.3)/0.4)**2)) });
+  let gain = 0; for(let i=1;i<pts.length;i++){ const dv = pts[i].ele-pts[i-1].ele; if(dv>0) gain += dv }
   return {lat:pts.map(p=>+p.lat.toFixed(5)), lon:pts.map(p=>+p.lon.toFixed(5)), ele:pts.map(p=>Math.round(p.ele)), d:pts.map(p=>+(p.d/1000).toFixed(3)),
           dist:98, gain:Math.round(gain), name:'Demo-rute (opdigtet)', fileName:'demo.gpx', uploadedAt:Date.now()};
 }
@@ -3526,7 +3773,7 @@ async function routeView(p, q, reload){
     await useCtx({teamId:p[0]==='demolh' ? DEMO_TEAM2 : DEMO_TEAM, demo:true, role, riderId: role==='rider' ? (p[2]||null) : null}, reload);
     if(role==='ds') return p[2]==='dcu' ? vDcu() : p[2] ? vDsRace(p[2],q) : vDsHome();
     if(!p[2]) return vRiderPick();
-    return p[3] ? vRiderRace(p[3],q) : vRiderHome();
+    return p[3]==='udvikling' ? vDev() : p[3] ? vRiderRace(p[3],q) : vRiderHome();
   }
   if(p[0]==='login'){ if(isDSUser() && !q.get('next')) { location.replace('#/'); return '' } return vLogin(q) }
   if(p[0]==='admin') return (p[1]==='t' && p[2]) ? await vAdminTeam(p[2]) : await vAdmin();
@@ -3538,7 +3785,7 @@ async function routeView(p, q, reload){
     if(p[2]==='r'){
       const m = membership(tid); if(!m || !user()) return vNoAccess('rider');
       try{ await useCtx({teamId:tid, demo:false, role:'rider', riderId:m.riderId}, reload) }catch(e){ console.error(e); return vNoAccess('rider') }
-      return p[3] ? vRiderRace(p[3],q) : vRiderHome();
+      return p[3]==='udvikling' ? vDev() : p[3] ? vRiderRace(p[3],q) : vRiderHome();
     }
     if(!isDSUser()) return vLogin(new URLSearchParams('next='+encodeURIComponent(location.hash)));
     try{ await useCtx({teamId:tid, demo:false, role:'ds'}, reload) }catch(e){ console.error(e); return vNoAccess('ds') }
@@ -3578,7 +3825,7 @@ async function render(reload=true){
   liveMaps.splice(0).forEach(m=>{ try{ m.remove() }catch{} });
   const anc = !reload && lastTap && Date.now()-lastTap.t < 4000 ? lastTap : null;
   document.getElementById('app').innerHTML = html; window.scrollTo(0,y);
-  initMaps(); initWind();
+  initMaps(); initWind(); initFinMaps();
   if(anc){ const keep = () => { let el = anc.sel && document.querySelector(anc.sel), top = anc.top;
       if(!el && anc.cardIdx>=0){ el = document.querySelectorAll('#app .card')[anc.cardIdx]; top = anc.cardTop }
       if(el){ const d = el.getBoundingClientRect().top - top; if(Math.abs(d) > 2) window.scrollBy(0, d) } };
@@ -3613,6 +3860,7 @@ document.addEventListener('change', async e=>{
 });
 document.addEventListener('input', e=>{
   const el = e.target;
+  if(el.id==='tirekg' || el.id==='tirebike'){ const c=tireCfg(); c[el.id==='tirekg'?'kg':'bike']=el.value.trim(); tireSave(c); const box=el.closest('.tirebox'); const out=box?.querySelector('.tireout'); if(out) out.innerHTML=tireOut(race(box.dataset.tire)); return }
   if(el.id==='dcuq'){ ui.dcuQ = el.value; clearTimeout(ui.dcut); ui.dcut = setTimeout(async()=>{ await render(false); const q=document.getElementById('dcuq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
   if(el.id==='lq'){ ui.lq = el.value; clearTimeout(ui.lqt); ui.lqt = setTimeout(async()=>{ await render(false); const q=document.getElementById('lq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
   if(el.dataset.actChange){ ui[el.dataset.actChange] = el.value; render(false); return }
@@ -3761,6 +4009,15 @@ document.addEventListener('click', async e=>{
       if(!ctx.demo) logAct('Importerede løb fra DCU-kalenderen', {detail:`${pick.length} løb`, target:pick.map(x=>x.name).join(', ').slice(0,200)});
       ui.dcuSel.clear(); toast(`📅 ${pick.length} ${_('løb tilføjet','races added')}`); location.hash = L.dHome(); render(true); break }
     case 'stemadd': await stemAdd(id, JSON.parse(v)); break;
+    case 'ksauto': { const it=JSON.parse(v); const o=docObj('briefs',id); const a=[...(o.keySituations||[])];
+      if(a.some(k=>String(k.km)===String(it.km) && k.type===it.type)){ toast(_('Står allerede i planen','Already in the plan')); break }
+      if(a.length>=6){ toast('Max 6 nøglesituationer – fjern en først'); break }
+      a.push({km:it.km, type:it.type, text:it.text}); a.sort((x,y)=>(kmNum(x.km)??1e9)-(kmNum(y.km)??1e9)); await saveNow('briefs',id,{keySituations:a}); toast('✓ Tilføjet til planen'); render(false); break }
+    case 'pack': { const [col,did]=docRef(); const o=docObj(col,did); if(!o.raceId){ const [ra,ri]=did.split('__'); o.raceId=ra; o.riderId=ri }
+      const a=new Set(o.pack||[]); a.has(v)?a.delete(v):a.add(v); await saveNow(col,did,{pack:[...a], raceId:o.raceId, riderId:o.riderId});
+      const box=b.closest('.packbox'); const r0=race(o.raceId); if(box&&r0) box.innerHTML=packHtml(r0, WX[r0.id]?.data, WX[r0.id]?.status); break }
+    case 'tire': { const c=tireCfg(); const k=b.dataset.k; c[k] = k==='hookless' ? !!v : k==='wet' ? v==='1' : (k==='w'||k==='rim' ? Number(v) : v); tireSave(c);
+      const box=b.closest('.tirebox'); if(box) box.innerHTML=tireHtml(race(box.dataset.tire)); break }
     case 'stemdel': { const o=docObj('briefs',id); const a=[...(o.stem||[])]; a.splice(+b.dataset.i,1); await saveNow('briefs',id,{stem:a}); render(false); break }
     case 'stemsz': { ui.stemSz=v; const card=b.closest('.card'); card.querySelectorAll('[data-act=stemsz]').forEach(x=>x.classList.toggle('on', x.dataset.v===v)); card.querySelectorAll('[data-act=stemsz]').forEach(x=>x.classList.toggle('ja', x.dataset.v===v));
       const rid0=card.querySelector('[data-act=stemprint]')?.dataset.id; const pv=card.querySelector('.stemprev'); if(pv&&rid0) pv.innerHTML=stemStrip(race(rid0), docObj('briefs',rid0).stem||[], v); break }
