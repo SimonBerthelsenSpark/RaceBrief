@@ -225,6 +225,12 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 .switch i{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
 .switch.on{background:var(--green)} .switch.on i{left:27px}
 .going.unk{border:2px solid #ffd200}
+.dcurow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line,#eee);cursor:pointer}
+.dcurow:last-child{border-bottom:0}.dcurow input{width:22px;height:22px;flex:none;accent-color:var(--red)}
+.dcurow.have{opacity:.6}.dcud{width:38px;flex:none;text-align:center;line-height:1}.dcud b{display:block;font-family:var(--cond);font-size:22px}.dcud small{font-size:11px;color:var(--muted);text-transform:uppercase}
+.dcun{font-weight:600;line-height:1.25}.dcul{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#f1efe9;color:inherit;text-decoration:none;font-weight:700}
+.dcubar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.12));transform:translateY(110%);transition:transform .2s;z-index:35}
+.dcubar.show{transform:none}.dcubar .btn{max-width:560px;margin:0 auto;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .going.no{background:#f4f2ee}
 .who{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .who summary{cursor:pointer;font-size:14px;color:var(--muted);list-style:none}
@@ -1176,6 +1182,9 @@ Kun udtagne ryttere ser løbet. Vælg dem herunder – du kan altid tage en af o
 {} er udtaget => {} selected
 {} er taget af løbet => {} removed from the race
 ⇄ Skift hold => ⇄ Switch team
+📅 Vælg løb fra DCU-kalenderen => 📅 Pick races from the DCU calendar
+Link til tilmelding => Registration link
+(fx Sportstiming) => (e.g. Sportstiming)
 ## demo
 Kørte hele finalen for holdet og satte Mads op til angrebet – stærkt! => Rode the whole finale for the team and set Mads up for the attack – strong!
 Var der hver gang, det gjaldt – og holdt os samlet på stigningen. => Was there every time it mattered – and kept us together on the climb.
@@ -1464,6 +1473,7 @@ const L = {
   rHome: () => ctx.demo ? `#/demo/rytter/${ctx.riderId}` : (memberships().length===1 ? '#/' : `#/t/${ctx.teamId}/r`),
   rRace: id => ctx.demo ? `#/demo/rytter/${ctx.riderId}/${id}` : `#/t/${ctx.teamId}/r/${id}`,
   dHome: () => ctx.demo ? '#/demo/ds' : `#/t/${ctx.teamId}`,
+  dDcu: () => ctx.demo ? '#/demo/ds/dcu' : `#/t/${ctx.teamId}/dcu`,
   dRace: id => ctx.demo ? `#/demo/ds/${id}` : `#/t/${ctx.teamId}/l/${id}`
 };
 
@@ -2339,6 +2349,37 @@ function rvBlock(r, canAdd){
     </div></div>`;
 }
 
+
+/* ===================== DCU-løbskalender (import) ===================== */
+// Listen ligger i dcu-kalender.json (udtræk af DCU's løbskalender hos Sportstiming). DS vælger løb, som bliver oprettet som danske løb.
+let DCU = null;
+async function loadDcu(){ if(DCU) return DCU; const r = await fetch('dcu-kalender.json', {cache:'no-cache'}); if(!r.ok) throw new Error('HTTP '+r.status); DCU = await r.json(); return DCU }
+const dcuHave = x => S.races.find(r => r.dcuId===x.id && r.date===x.date) || S.races.find(r => r.date===x.date && slug(r.name)===slug(x.name));
+async function vDcu(){
+  let cal; try{ cal = await loadDcu() }catch(e){ console.error(e); return `${topbar()}<div class="wrap"><div class="card">${_('Kunne ikke hente løbskalenderen.','Could not load the race calendar.')}</div></div>` }
+  const f = ui.dcuF ||= {dk:true, road:true, motion:false}; const sel = ui.dcuSel ||= new Set(); const q = (ui.dcuQ||'').trim().toLowerCase();
+  const today = new Date().toISOString().slice(0,10);
+  const list = cal.races.filter(x => x.date>=today && (!f.dk||x.dk) && (!f.road||x.road) && (f.motion||!x.motion)
+    && (!q || (x.name+' '+x.loc).toLowerCase().includes(q)));
+  const months = {}; list.forEach(x => (months[x.date.slice(0,7)] ||= []).push(x));
+  const chip = (k,l) => `<button class="chip ${f[k]?'on':''}" data-act="dcuf" data-v="${k}">${l}</button>`;
+  const row = x => { const have = dcuHave(x); const on = sel.has(x.id+'|'+x.date);
+    return `<label class="dcurow ${have?'have':''}"><input type="checkbox" ${have?'checked disabled':on?'checked':''} data-act="dcusel" data-v="${esc(x.id+'|'+x.date)}">
+      <div class="dcud"><b>${new Date(x.date+'T12:00').getDate()}</b><small>${fmt(x.date,{weekday:'short'})}</small></div>
+      <div class="grow" style="min-width:0"><div class="dcun">${esc(x.name)}</div><div class="small muted">${[x.loc, x.road?'':x.disc, x.dk?'':_('Udland','Abroad'), x.motion?'Motion':''].filter(Boolean).map(esc).join(' · ')}${have?` · <span style="color:var(--green);font-weight:700">✓ ${_('Tilføjet','Added')}</span>`:''}</div></div>
+      <a class="dcul" href="${esc(x.url)}" target="_blank" rel="noopener" title="Sportstiming" aria-label="Sportstiming">↗</a></label>` };
+  return `${topbar()}<div class="wrap"><div class="sec">
+    <a class="back" style="color:var(--muted)" href="${L.dHome()}">‹ ${esc(teamName())}</a>
+    <h2 style="font-family:var(--cond);font-weight:800;text-transform:uppercase;margin:10px 0 4px;font-size:32px;line-height:1">${_('DCU-løbskalender','DCU race calendar')}</h2>
+    <p class="small muted" style="margin:0 0 12px">${_('Vælg de løb, holdet kører. De bliver oprettet som danske løb, hvor alle ryttere kan melde til.','Choose the races the team will ride. They are created as Danish races that all riders can sign up for.')}</p>
+    <input type="text" enterkeyhint="search" id="dcuq" placeholder="${_('Søg løb eller by…','Search race or town…')}" value="${esc(ui.dcuQ||'')}">
+    <div class="chips" style="margin:10px 0 4px">${chip('dk','🇩🇰 '+_('Kun Danmark','Denmark only'))}${chip('road',_('Kun landevej','Road only'))}${chip('motion',_('Vis motionsløb','Show sportives'))}</div>
+    <div class="small muted" style="margin:6px 0 10px">${list.length} ${_('løb','races')} · ${_('kalender opdateret','calendar updated')} ${fmt(cal.updated,{day:'numeric',month:'short',year:'numeric'})}</div>
+    ${Object.entries(months).map(([m,xs]) => `<div class="sech" style="margin-top:14px"><h2 style="font-size:18px">${fmt(m+'-15',{month:'long',year:'numeric'})}</h2><small>${xs.length}</small></div><div class="card rlist" style="padding:4px 12px">${xs.map(row).join('')}</div>`).join('') || `<div class="card small muted">${_('Ingen løb matcher.','No races match.')}</div>`}
+  <div style="height:90px"></div></div></div>
+  <div class="dcubar ${sel.size?'show':''}"><button class="btn red block" data-act="dcuimport">${_('Tilføj','Add')} ${sel.size} ${sel.size===1?_('løb','race'):_('løb','races')}</button></div>${foot()}`;
+}
+
 /* ===================== Layout ===================== */
 function topbar(){
   let pill = '';
@@ -2608,7 +2649,7 @@ function raceHead(r, backHref, backLabel){
     <a class="back" href="${backHref}">‹ ${backLabel}</a>
     <div class="row" style="margin-top:10px">${countdown(r)}${r.home?'<span class="tag red">Hjemmeløb</span>':''}</div>
     <h1>${esc(r.name)}</h1>
-    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.startTime?`<span>🕙 ${_('kl. ','')}${esc(r.startTime)}</span>`:''}${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
+    <div class="meta"><span>📅 ${fmt(r.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}${r.endDate?` – ${fmt(r.endDate,{day:'numeric',month:'long'})}`:''}</span>${r.startTime?`<span>🕙 ${_('kl. ','')}${esc(r.startTime)}</span>`:''}${r.location?`<span>📍 ${esc(r.location)}</span>`:''}${r.distance?`<span>📏 ${esc(r.distance)} km</span>`:''}${r.link?`<span><a href="${esc(r.link)}" target="_blank" rel="noopener" style="color:inherit">🔗 ${_('Tilmelding','Registration')} ↗</a></span>`:''}${r.gain?`<span>↗ ${esc(r.gain)} hm</span>`:''}</div>
     ${r.dateNote?`<div class="small" style="color:#ffd200;margin-top:6px">${esc(r.dateNote)}</div>`:''}
     ${elevSvg(r)}
     ${S.routes[r.id] ? `<div class="windhead" data-wind="${r.id}" data-wv="head"></div>` : ''}
@@ -2740,6 +2781,7 @@ function vDsHome(){
       <div class="small" style="margin:6px 0 12px">${S.riders.length?'✓':'1.'} Tilføj ryttere og send dem deres personlige link<br>${S.races.length?'✓':'2.'} Opret holdets løb med <b>+ Nyt løb</b></div>
       <div class="row" style="gap:8px;flex-wrap:wrap">${!S.riders.length?`<a class="btn sm" href="#/t/${ctx.teamId}/ryttere">+ Tilføj ryttere</a>`:''}${!S.races.length?`<button class="btn sm" data-act="newrace">+ Nyt løb</button>`:''}</div></div>`:''}
     ${n?`<a href="${L.dRace(n.id)}" style="text-decoration:none"><div class="callout"><div class="row"><div class="kicker grow">Næste løb</div>${countdown(n)}</div><h3>${esc(n.name)}</h3><div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${briefStatus(n)}</div>${elevSvg(n,50)}</div></a>`:''}
+    <a class="btn ghost block" style="margin-bottom:8px" href="${L.dDcu()}">📅 Vælg løb fra DCU-kalenderen</a>
     <div class="row" style="gap:8px"><button class="btn red grow" data-act="newrace">+ Nyt løb</button>${!ctx.demo?`<a class="btn ghost" href="#/t/${ctx.teamId}/ryttere">👥 Ryttere</a><a class="btn ghost" href="#/t/${ctx.teamId}/hold" aria-label="Holdindstillinger">${I.gear}</a>`:''}</div>
   </div>
   ${ctx.demo && !S.races.length ? emptyDemo() : ''}
@@ -2759,6 +2801,7 @@ function dsBriefEdit(r){
     <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Dato</label><input type="date" data-doc="${R}" data-f="date" value="${esc(r.date)}"></div><div class="grow"><label class="lbl">Slutdato <small>(etape)</small></label><input type="date" data-doc="${R}" data-f="endDate" value="${esc(r.endDate)}"></div></div>
     <div class="row" style="gap:8px"><div style="width:110px"><label class="lbl">Distance <small>(km)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="distance" value="${esc(r.distance)}" placeholder="fx 112"></div>
     <div class="grow"><label class="lbl">Sted</label><input type="text" data-doc="${R}" data-f="location" value="${esc(r.location)}"></div></div>
+    <label class="lbl">Link til tilmelding <small>(fx Sportstiming)</small></label><input type="text" inputmode="url" data-doc="${R}" data-f="link" value="${esc(r.link)}" placeholder="https://www.sportstiming.dk/event/…">
     <div class="row" style="gap:8px"><div class="grow"><label class="lbl">Starttid</label><input type="time" data-doc="${R}" data-f="startTime" value="${esc(r.startTime)}"></div>
     <div class="grow"><label class="lbl">Forventet fart <small>(km/t)</small></label><input type="number" inputmode="decimal" data-doc="${R}" data-f="avgSpeed" value="${esc(r.avgSpeed)}" placeholder="${WIND_SPEED}"></div></div>
     <label class="lbl">Rute <small>(GPX-fil)</small></label>
@@ -3274,7 +3317,7 @@ async function routeView(p, q, reload){
     if(!p[1]) return vDemoPick();
     const role = p[1]==='ds' ? 'ds' : 'rider';
     await useCtx({teamId:DEMO_TEAM, demo:true, role, riderId: role==='rider' ? (p[2]||null) : null}, reload);
-    if(role==='ds') return p[2] ? vDsRace(p[2],q) : vDsHome();
+    if(role==='ds') return p[2]==='dcu' ? vDcu() : p[2] ? vDsRace(p[2],q) : vDsHome();
     if(!p[2]) return vRiderPick();
     return p[3] ? vRiderRace(p[3],q) : vRiderHome();
   }
@@ -3295,6 +3338,7 @@ async function routeView(p, q, reload){
     if(!S.team || !(S.team.dsUids||[]).includes(user().uid)) return vNoAccess('ds');
     if(p[2]==='l' && p[3]) return vDsRace(p[3],q);
     if(p[2]==='ryttere'){ await loadPlan(); return vRidersAdmin() }
+    if(p[2]==='dcu') return vDcu();
     if(p[2]==='hold'){
       ui.dsInvite = await D.get(`${tpath()}/dsinvite/current`).catch(()=>null);
       const me = user(); if(!S.team.ownerUid && ownsTeam(S.team)){ S.team.ownerUid = me.uid; D.set(tpath(), {ownerUid:me.uid}).catch(()=>{}) }
@@ -3349,6 +3393,7 @@ document.addEventListener('change', async e=>{
 });
 document.addEventListener('input', e=>{
   const el = e.target;
+  if(el.id==='dcuq'){ ui.dcuQ = el.value; clearTimeout(ui.dcut); ui.dcut = setTimeout(async()=>{ await render(false); const q=document.getElementById('dcuq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
   if(el.id==='lq'){ ui.lq = el.value; clearTimeout(ui.lqt); ui.lqt = setTimeout(async()=>{ await render(false); const q=document.getElementById('lq'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length) } }, 250); return }
   if(el.dataset.actChange){ ui[el.dataset.actChange] = el.value; render(false); return }
   if(el.id==='cp' || el.id==='ca'){ const c = {primary:document.getElementById('cp').value, accent:document.getElementById('ca').value}; S.team.colors = c; applyTheme(c); queueSave('team','',{colors:c}); document.querySelectorAll('.themebtn').forEach(b=>b.classList.toggle('on', b.dataset.p===c.primary && b.dataset.a===c.accent)); return }
@@ -3487,6 +3532,13 @@ document.addEventListener('click', async e=>{
       render(false); break }
     case 'nogoreason': { const did = id+'__'+ctx.riderId; await saveNow('entries', did, {notGoingReason:v}); render(false); break }
     case 'dsgoing': { const rr=rider(b.dataset.r); await setGoing(id, b.dataset.r, v==='yes'); toast(`${rr?.name.split(' ')[0]||''} ${v==='yes'?'kører':'kører ikke'}`); render(false); break }
+    case 'dcuf': { ui.dcuF[v] = !ui.dcuF[v]; render(false); break }
+    case 'dcusel': { const on = b.checked; on ? ui.dcuSel.add(v) : ui.dcuSel.delete(v); const bar=document.querySelector('.dcubar'); if(bar){ bar.classList.toggle('show', ui.dcuSel.size>0); bar.querySelector('button').textContent = `${_('Tilføj','Add')} ${ui.dcuSel.size} ${ui.dcuSel.size===1?_('løb','race'):_('løb','races')}` } break }
+    case 'dcuimport': { const cal = await loadDcu(); const pick = cal.races.filter(x => ui.dcuSel.has(x.id+'|'+x.date) && !dcuHave(x)); if(!pick.length) break;
+      b.disabled = true;
+      await D.batch(pick.map(x => ({path:`${tpath()}/races/${slug(x.name).slice(0,40)}-${x.date}`, data:{name:x.name, date:x.date, location:x.loc, kind:'dk', profile:[], dcuId:x.id, link:x.url}})));
+      if(!ctx.demo) logAct('Importerede løb fra DCU-kalenderen', {detail:`${pick.length} løb`, target:pick.map(x=>x.name).join(', ').slice(0,200)});
+      ui.dcuSel.clear(); toast(`📅 ${pick.length} ${_('løb tilføjet','races added')}`); location.hash = L.dHome(); render(true); break }
     case 'kind': { const r0=S.races.find(x=>x.id===id); await saveNow('races',id, v==='udtagelse' && !Array.isArray(r0?.selected) ? {kind:v, selected:S.riders.filter(x=>att(id,x.id)==='yes').map(x=>x.id)} : {kind:v}); render(false); break }
     case 'sel': { const r0=S.races.find(x=>x.id===id); const cur=hasSel(r0)?r0.selected:[]; const x=b.dataset.r; const on=!cur.includes(x);
       const next = on ? [...cur,x] : cur.filter(y=>y!==x); await saveNow('races',id,{selected:next});

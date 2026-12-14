@@ -102,3 +102,7 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 
 - **Udtagelsesløb** har en liste over udtagne ryttere (`selected` på løbet). DS vælger dem under fanen *Rytterne*. Kun udtagne ser løbet og kan melde til, og en rytter kan tages af og en anden sættes på. Ældre udtagelsesløb uden liste er åbne for alle som før.
 - **Ryttere på flere hold** (fx klub + landshold) åbner hvert holds personlige link på samme telefon og skifter med *⇄ Skift hold*.
+
+## DCU-løbskalender
+
+`dcu-kalender.json` er et udtræk af DCU's løbskalender (Sportstiming, sæson 2027, hentet 14.12.2026 fra PDF-udskrifter af kalenderen). DS åbner *📅 Vælg løb fra DCU-kalenderen*, filtrerer (kun Danmark / kun landevej / motionsløb), sætter flueben og trykker *Tilføj*. Løbene oprettes som danske løb med `dcuId` og `link` (tilmelding). Løb, der allerede er tilføjet, er markeret. Listen opdateres ved at erstatte JSON-filen.
