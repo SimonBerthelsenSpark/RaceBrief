@@ -2460,7 +2460,7 @@ function stemCard(r){
     </div>
     ${st.length ? `<div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center">
       <div class="row" style="gap:6px;flex:none"><span class="small muted">Størrelse</span><div class="seg" style="flex:none">${[['s','S'],['m','M'],['l','L']].map(([k,l])=>`<button class="${sz===k?'on ja':''}" data-act="stemsz" data-v="${k}">${l}</button>`).join('')}</div></div>
-      <div class="row" style="gap:6px;flex:none"><span class="small muted">Antal</span><div class="row" style="gap:4px;flex:none"><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="-1">−</button><b style="min-width:24px;text-align:center">${n}</b><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="1">＋</button></div></div>
+      <div class="row" style="gap:6px;flex:none"><span class="small muted">Antal</span><div class="row" style="gap:4px;flex:none"><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="-1">−</button><b class="stemncount" style="min-width:24px;text-align:center">${n}</b><button class="iconbtn" data-act="stemn" data-id="${r.id}" data-v="1">＋</button></div></div>
       <button class="btn red grow" data-act="stemprint" data-id="${r.id}">🖨 Print strimler</button></div>
       ${isMobile()?`<p class="hint" style="margin-top:6px">${_('På telefonen laves en PDF – vælg <b>Print</b> i menuen, der åbner.','On your phone a PDF is created – choose <b>Print</b> in the menu that opens.')}</p>`:''}
       <div class="stemprev">${stemStrip(r, st, sz)}</div>` : ''}
@@ -3522,6 +3522,13 @@ async function routeView(p, q, reload){
   return await vFront();
 }
 let rendering = 0;
+// Holder den knap, man trykkede på, samme sted på skærmen, når siden tegnes om (kort/profiler kan ændre højden)
+let lastTap = null;
+document.addEventListener('pointerdown', e=>{ const b = e.target.closest?.('[data-act]'); if(!b) return;
+  const q = ['act','id','v','i','r'].filter(k=>b.dataset[k]!==undefined).map(k=>`[data-${k}="${CSS.escape(b.dataset[k])}"]`).join('');
+  const card = b.closest('.card'); const cards = [...document.querySelectorAll('#app .card')];
+  lastTap = {sel:q, top:b.getBoundingClientRect().top, t:Date.now(), cardIdx: card ? cards.indexOf(card) : -1, cardTop: card?.getBoundingClientRect().top};
+}, true);
 async function render(reload=true){
   const my = ++rendering;
   await flushAll();
@@ -3534,8 +3541,13 @@ async function render(reload=true){
   applyTheme(ctx && !ctx.demo ? S.team?.colors : null);
   const y = reload ? 0 : window.scrollY;
   liveMaps.splice(0).forEach(m=>{ try{ m.remove() }catch{} });
+  const anc = !reload && lastTap && Date.now()-lastTap.t < 4000 ? lastTap : null;
   document.getElementById('app').innerHTML = html; window.scrollTo(0,y);
   initMaps(); initWind();
+  if(anc){ const keep = () => { let el = anc.sel && document.querySelector(anc.sel), top = anc.top;
+      if(!el && anc.cardIdx>=0){ el = document.querySelectorAll('#app .card')[anc.cardIdx]; top = anc.cardTop }
+      if(el){ const d = el.getBoundingClientRect().top - top; if(Math.abs(d) > 2) window.scrollBy(0, d) } };
+    keep(); requestAnimationFrame(keep); setTimeout(keep, 150); setTimeout(keep, 500); }
 }
 window.addEventListener('hashchange', ()=>render(true));
 
@@ -3715,8 +3727,9 @@ document.addEventListener('click', async e=>{
       ui.dcuSel.clear(); toast(`📅 ${pick.length} ${_('løb tilføjet','races added')}`); location.hash = L.dHome(); render(true); break }
     case 'stemadd': await stemAdd(id, JSON.parse(v)); break;
     case 'stemdel': { const o=docObj('briefs',id); const a=[...(o.stem||[])]; a.splice(+b.dataset.i,1); await saveNow('briefs',id,{stem:a}); render(false); break }
-    case 'stemsz': ui.stemSz=v; render(false); break;
-    case 'stemn': { ui.stemN ||= {}; const cur = ui.stemN[id] ?? Math.max(1, parts(race(id)).yes.length||1); ui.stemN[id] = Math.min(12, Math.max(1, cur + Number(v))); render(false); break }
+    case 'stemsz': { ui.stemSz=v; const card=b.closest('.card'); card.querySelectorAll('[data-act=stemsz]').forEach(x=>x.classList.toggle('on', x.dataset.v===v)); card.querySelectorAll('[data-act=stemsz]').forEach(x=>x.classList.toggle('ja', x.dataset.v===v));
+      const rid0=card.querySelector('[data-act=stemprint]')?.dataset.id; const pv=card.querySelector('.stemprev'); if(pv&&rid0) pv.innerHTML=stemStrip(race(rid0), docObj('briefs',rid0).stem||[], v); break }
+    case 'stemn': { ui.stemN ||= {}; const cur = ui.stemN[id] ?? Math.max(1, parts(race(id)).yes.length||1); ui.stemN[id] = Math.min(12, Math.max(1, cur + Number(v))); const c=b.closest('.card')?.querySelector('.stemncount'); if(c) c.textContent=ui.stemN[id]; else render(false); break }
     case 'stemprint': { const r0=race(id); saveNow('briefs',id,{stem:stemSort(docObj('briefs',id).stem||[])}); if(isMobile()) await stemPdfShare(r0); else stemPrint(r0); if(!ctx.demo) logAct('Printede frempind-strimler', {target:r0?.name}); break }
     case 'kind': { const r0=S.races.find(x=>x.id===id); await saveNow('races',id, v==='udtagelse' && !Array.isArray(r0?.selected) ? {kind:v, selected:S.riders.filter(x=>att(id,x.id)==='yes').map(x=>x.id)} : {kind:v}); render(false); break }
     case 'sel': { const r0=S.races.find(x=>x.id===id); const cur=hasSel(r0)?r0.selected:[]; const x=b.dataset.r; const on=!cur.includes(x);
