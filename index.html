@@ -234,13 +234,13 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 .stemrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}.stemrow input{margin:0;padding:8px 10px;font-size:14px}.stemrow .stemkmin{width:64px;flex:none}
 .stemempty{color:#a7a294;text-align:center;padding:22px 0;font-size:14px}
 .stemprev{margin-top:14px;display:flex;justify-content:center;background:#efece5;border-radius:14px;padding:16px}
-.strip{width:46mm;background:#fff;color:#111;border:1px dashed #999;padding:3mm 3mm 4mm;font-family:var(--cond)}
-.strip .sth{font:600 9pt/1.2 var(--font,Inter),sans-serif;color:#666;border-bottom:1px solid #ccc;padding-bottom:1.5mm;margin-bottom:2mm}
-.strip .stl{display:flex;flex-direction:column;padding:1.5mm 0;border-bottom:1px solid #eee}.strip .stl:last-child{border-bottom:0}
-.strip .stl b{font-weight:800;font-style:italic;color:#d71920;line-height:1}.strip .stl span{font-weight:700;line-height:1.05;text-transform:uppercase}
-.strip.sz-s .stl b{font-size:16pt}.strip.sz-s .stl span{font-size:12pt}
-.strip.sz-m .stl b{font-size:21pt}.strip.sz-m .stl span{font-size:15pt}
-.strip.sz-l .stl b{font-size:27pt}.strip.sz-l .stl span{font-size:19pt}
+.strip{width:40mm;background:#fff;color:#111;border:1px dashed #999;padding:2.5mm 2.5mm 3mm;font-family:'Barlow Condensed',Inter,sans-serif;box-sizing:border-box}
+.strip .sth{font:600 7pt/1.2 Inter,sans-serif;color:#666;border-bottom:1px solid #ccc;padding-bottom:1.2mm;margin-bottom:1.5mm}
+.strip .stl{display:flex;flex-direction:column;padding:1.2mm 0;border-bottom:1px solid #eee}.strip .stl:last-child{border-bottom:0}
+.strip .stl b{font-weight:800;font-style:italic;color:#d71920;line-height:1}.strip .stl span{font-family:Inter,sans-serif;font-weight:700;line-height:1.05;text-transform:uppercase}
+.strip.sz-s{width:32mm;padding:2mm 2mm 2.5mm}.strip.sz-s .sth{font-size:6pt}.strip.sz-s .stl b{font-size:12pt}.strip.sz-s .stl span{font-size:9pt}
+.strip.sz-m .stl b{font-size:16pt}.strip.sz-m .stl span{font-size:12pt}
+.strip.sz-l{width:46mm;padding:3mm 3mm 4mm}.strip.sz-l .sth{font-size:9pt}.strip.sz-l .stl b{font-size:21pt}.strip.sz-l .stl span{font-size:15pt}
 #printarea{display:none}
 @media print{
   body.printing > *:not(#printarea){display:none !important}
@@ -2467,8 +2467,22 @@ function stemCard(r){
 function stemStrip(r, st, sz){
   return `<div class="strip sz-${sz}"><div class="sth">${esc(r.name)}${r.date?` · ${fmt(r.date,{day:'numeric',month:'short'})}`:''}</div>${stemSort(st).filter(x=>x.km||x.text).map(x=>`<div class="stl"><b>${x.km?`KM ${esc(x.km)}`:''}</b><span>${esc(x.text)}</span></div>`).join('')}</div>`;
 }
-function stemPrint(r){
+function stemDoc(r, st, n, sz){
+  const css = [...document.styleSheets].flatMap(sh=>{ try{ return [...sh.cssRules].map(x=>x.cssText) }catch{ return [] } }).filter(t=>t.startsWith('.strip')).join('\n');
+  return `<!DOCTYPE html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(r.name)} – ${_('frempind','stem')}</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800&family=Inter:wght@600;700&display=swap" rel="stylesheet">
+<style>${css}
+body{margin:0;background:#fff;font-family:Inter,sans-serif}.bar{display:flex;gap:8px;padding:12px;position:sticky;top:0;background:#f4f2ec;border-bottom:1px solid #ddd}
+.bar button{font:700 15px Inter,sans-serif;border:0;border-radius:999px;padding:10px 18px;background:#d71920;color:#fff}.bar button.g{background:#fff;color:#111;border:1px solid #ccc}
+.strips{display:flex;flex-wrap:wrap;gap:4mm;padding:6mm;align-items:flex-start}.strip{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{.bar{display:none}.strips{padding:0}@page{size:A4;margin:10mm}}</style></head>
+<body><div class="bar"><button onclick="print()">🖨 ${_('Print','Print')}</button><button class="g" onclick="close()">${_('Luk','Close')}</button></div>
+<div class="strips">${Array.from({length:n},()=>stemStrip(r, st, sz)).join('')}</div>
+<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),150))<\/script></body></html>`;
+}
+function stemPrint(r, w){
   const st = brief(r.id).stem||[]; const n = ui.stemN?.[r.id] ?? Math.max(1, parts(r).yes.length||1); const sz = ui.stemSz||'m';
+  if(w && !w.closed){ try{ w.document.open(); w.document.write(stemDoc(r, st, n, sz)); w.document.close(); return }catch(e){ console.warn('print window', e); try{ w.close() }catch{} } }
   let el = document.getElementById('printarea'); if(!el){ el = document.createElement('div'); el.id='printarea'; document.body.appendChild(el) }
   el.innerHTML = `<div class="strips">${Array.from({length:n},()=>stemStrip(r, st, sz)).join('')}</div>`;
   document.body.classList.add('printing');
@@ -3672,7 +3686,7 @@ document.addEventListener('click', async e=>{
     case 'stemdel': { const o=docObj('briefs',id); const a=[...(o.stem||[])]; a.splice(+b.dataset.i,1); await saveNow('briefs',id,{stem:a}); render(false); break }
     case 'stemsz': ui.stemSz=v; render(false); break;
     case 'stemn': { ui.stemN ||= {}; const cur = ui.stemN[id] ?? Math.max(1, parts(race(id)).yes.length||1); ui.stemN[id] = Math.min(12, Math.max(1, cur + Number(v))); render(false); break }
-    case 'stemprint': { const r0=race(id); await saveNow('briefs',id,{stem:stemSort(docObj('briefs',id).stem||[])}); stemPrint(r0); if(!ctx.demo) logAct('Printede frempind-strimler', {target:r0?.name}); break }
+    case 'stemprint': { const r0=race(id); let w=null; try{ w=window.open('', '_blank') }catch{} await saveNow('briefs',id,{stem:stemSort(docObj('briefs',id).stem||[])}); stemPrint(r0, w); if(!ctx.demo) logAct('Printede frempind-strimler', {target:r0?.name}); break }
     case 'kind': { const r0=S.races.find(x=>x.id===id); await saveNow('races',id, v==='udtagelse' && !Array.isArray(r0?.selected) ? {kind:v, selected:S.riders.filter(x=>att(id,x.id)==='yes').map(x=>x.id)} : {kind:v}); render(false); break }
     case 'sel': { const r0=S.races.find(x=>x.id===id); const cur=hasSel(r0)?r0.selected:[]; const x=b.dataset.r; const on=!cur.includes(x);
       const next = on ? [...cur,x] : cur.filter(y=>y!==x); await saveNow('races',id,{selected:next});
