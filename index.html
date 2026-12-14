@@ -163,7 +163,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--ink);background:#fff}
 .bib:before,.bib:after{content:"";position:absolute;top:4px;width:5px;height:5px;border-radius:50%;background:#bbb}
 .bib:before{left:4px}.bib:after{right:4px}
 .bibgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ridercard{padding:12px;gap:10px}.ridercard .bib{width:42px;height:36px;font-size:20px}.ridercard>div:last-child{min-width:0;overflow-wrap:break-word}.ridercard b{font-size:14.5px}
+.ridercard{padding:12px 10px;gap:8px}.ridercard .bib{width:36px;height:32px;font-size:18px;flex:none}.ridercard>div:last-child{min-width:0;overflow-wrap:break-word}.ridercard b{font-size:14px;letter-spacing:-.1px}
 .ridercard{background:#fff;border:0;border-radius:var(--r);box-shadow:var(--shadow);padding:14px;text-align:left;display:flex;gap:12px;align-items:center}
 .ridercard b{display:block;font-size:15px;line-height:1.2}
 .ridercard small{color:var(--muted);font-size:12px}
@@ -2722,7 +2722,7 @@ function vNoAccess(kind){
 function vRiderPick(){
   return `${topbar()}<div class="wrap"><div class="sec"><a class="back" style="color:var(--muted)" href="#/demo">‹ Skift rolle</a>
     <div class="sech" style="margin-top:10px"><h2>Hvem er du?</h2><small>Vælg dit startnummer</small></div>
-    ${S.riders.length ? `<div class="bibgrid">${S.riders.map(r=>`<a class="ridercard" style="text-decoration:none;color:inherit" href="${DB()}/rytter/${r.id}"><div class="bib">${esc(r.bib)}</div>${r.demoOther?'<span class="tag" style="font-size:11px">⇄ 2 hold</span>':''}<div><b>${esc(r.name)}</b><small>${esc(r.type||'')}</small></div></a>`).join('')}</div>` : emptyDemo()}
+    ${S.riders.length ? `<div class="bibgrid">${S.riders.map(r=>`<a class="ridercard" style="text-decoration:none;color:inherit" href="${DB()}/rytter/${r.id}"><div class="bib">${esc(r.bib)}</div><div style="min-width:0"><b>${esc(r.name)}</b><small>${esc(r.type||'')}</small>${r.demoOther?'<span class="tag" style="font-size:11px;margin-top:4px;display:block;width:max-content">⇄ 2 hold</span>':''}</div></a>`).join('')}</div>` : emptyDemo()}
   </div></div>${foot()}`;
 }
 
