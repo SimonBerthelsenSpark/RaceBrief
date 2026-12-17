@@ -408,6 +408,7 @@ hr.d{border:0;border-top:1px solid var(--line);margin:16px 0}
 code{background:#efece5;border-radius:6px;padding:1px 6px;font-size:13px}
 ol.steps{padding-left:20px;margin:8px 0}
 ol.steps li{margin-bottom:6px}
+.resbox{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line,#ddd)}
 </style>
 </head>
 <body>
@@ -1239,6 +1240,8 @@ Antal => Copies
 🖨 Print strimler => 🖨 Print strips
 (valgfri) => (optional)
 Omgange => Laps
+🔁 Reserver => 🔁 Reserves
+– udtaget, men på reserveplads. De ser løbet og kan forberede sig. => – selected, but as reserves. They see the race and can prepare.
 ## demo
 Landsholdet U19 (demo) => National team U19 (demo)
 Nations Cup juniorer (eksempel) => Nations Cup juniors (example)
@@ -1665,6 +1668,10 @@ const att = (raceId, riderId) => { const v = S.att[raceId]?.[riderId]; return v=
 const hasSel = r => kindOf(r)==='udtagelse' && Array.isArray(r.selected);
 const onRace = (r, id) => !hasSel(r) || r.selected.includes(id);
 const racePool = r => S.riders.filter(x=>onRace(r,x.id));
+// Reserver på udtagelsesløb: r.res1 / r.res2 = rytter-id (skal også stå i r.selected)
+const resOf = (r, id) => !hasSel(r) || !id ? 0 : r.res1===id && r.selected.includes(id) ? 1 : r.res2===id && r.selected.includes(id) ? 2 : 0;
+const resLbl = n => n===1 ? _('1. reserve','1st reserve') : n===2 ? _('2. reserve','2nd reserve') : '';
+const resTag = (r, id) => { const n=resOf(r,id); return n ? `<span class="tag yellow">🔁 ${resLbl(n)}</span>` : '' };
 const parts = r => { const o={yes:[],no:[],unk:[]}; racePool(r).forEach(x=>{ const a=att(r.id,x.id); (a==='yes'?o.yes:a==='no'?o.no:o.unk).push(x) }); return o };
 async function setGoing(raceId, riderId, val, quiet){
   (S.att[raceId] ||= {})[riderId] = val;
@@ -3062,7 +3069,8 @@ function riderStatusTags(r, me){
     tags.push(e.refl1||e.refl3 ? '<span class="tag green">✓ Refleksion</span>' : '<span class="tag yellow">Mangler refleksion</span>');
   } else {
     if(a==='no') return '<span class="tag">✕ Kører ikke</span>';
-    if(a==='?') return '<span class="tag yellow">❓ Kører du?</span>';
+    if(resOf(r,me)) tags.push(resTag(r,me));
+    if(a==='?') return tags.join('')+'<span class="tag yellow">❓ Kører du?</span>';
     tags.push('<span class="tag green">✓ Kører</span>');
     tags.push(e.focus ? '<span class="tag green">✓ Fokus</span>' : '<span class="tag">Fokus mangler</span>');
     const t = (brief(r.id).roles||[]).find(x=>x.riderId===me); if(t) tags.push(`<span class="tag dark">${esc(t.task)}</span>`);
@@ -3139,16 +3147,18 @@ function briefView(r, me){
 function whoList(r){
   const p = parts(r);
   return `<details class="who"><summary>Hvem kører? <b>${p.yes.length}</b>${p.unk.length?` · ${p.unk.length} mangler svar`:''}</summary>
-    <div class="whobibs">${p.yes.map(x=>`<span class="wb"><b>${esc(x.bib)}</b>${esc(x.name.split(' ')[0])}</span>`).join('') || '<span class="small muted">Ingen har meldt sig til endnu.</span>'}</div></details>`;
+    <div class="whobibs">${p.yes.map(x=>`<span class="wb"><b>${esc(x.bib)}</b>${esc(x.name.split(' ')[0])}${resOf(r,x.id)?` <small>(R${resOf(r,x.id)})</small>`:''}</span>`).join('') || '<span class="small muted">Ingen har meldt sig til endnu.</span>'}</div></details>`;
 }
 function goingCard(r, rid){
   const a = att(r.id, rid), e = entry(r.id, rid), ud = kindOf(r)==='udtagelse';
   if(!onRace(r, rid)) return `<div class="card small muted">✈ Du er ikke udtaget til dette løb.</div>`;
+  const rn = resOf(r, rid);
+  const resNote = rn && !isPast(r) ? `<div class="callout yellow" style="margin:0 0 10px"><b>🔁 ${_('Du er udtaget som','You are selected as')} ${resLbl(rn)}</b><div class="small">${_('Forbered dig som de andre – du kan blive sat ind, hvis en udtaget rytter melder fra. DS giver besked.','Prepare like the others – you may be called up if a selected rider drops out. Your DS will let you know.')}</div></div>` : '';
   if(isPast(r)) return a==='no' ? `<div class="card small muted">Du kørte ikke dette løb${e.notGoingReason?` (${esc(e.notGoingReason)})`:''}.</div>` : '';
-  if(a==='?') return `<div class="card going unk"><b>Kører du ${esc(r.name)}?</b>
+  if(a==='?') return `${resNote}<div class="card going unk"><b>Kører du ${esc(r.name)}?</b>
     <div class="small muted" style="margin:2px 0 12px">${ud ? (hasSel(r) ? 'Du er udtaget – meld til eller fra.' : 'Udtagelsesløb – svar ja, hvis du er udtaget.') : 'Danske løb er åbne for alle – husk også at tilmelde dig via løbet.'}</div>
     <div class="row" style="gap:8px"><button class="btn grow" style="background:var(--green);color:#fff" data-act="going" data-id="${r.id}" data-v="yes">✓ Jeg kører</button><button class="btn ghost grow" data-act="going" data-id="${r.id}" data-v="no">✕ Kører ikke</button></div>${whoList(r)}</div>`;
-  return `<div class="card going ${a}"><div class="row"><div class="grow"><b>Jeg kører dette løb</b><div class="small">${a==='yes' ? '<span style="color:var(--green);font-weight:700">✓ Du er meldt til</span>' : '<span class="muted">Du har meldt fra</span>'}</div></div>
+  return `${resNote}<div class="card going ${a}"><div class="row"><div class="grow"><b>Jeg kører dette løb</b><div class="small">${a==='yes' ? '<span style="color:var(--green);font-weight:700">✓ Du er meldt til</span>' : '<span class="muted">Du har meldt fra</span>'}</div></div>
     <button class="switch ${a==='yes'?'on':''}" role="switch" aria-checked="${a==='yes'}" aria-label="Jeg kører dette løb" data-act="going" data-id="${r.id}" data-v="${a==='yes'?'no':'yes'}"><i></i></button></div>
     ${a==='no' ? `<div class="chips" style="margin-top:10px">${NOGO.map(x=>`<button class="chip ${e.notGoingReason===x?'on':''}" style="padding:6px 11px;font-size:13px" data-act="nogoreason" data-id="${r.id}" data-v="${x}">${x}</button>`).join('')}</div><p class="hint" style="margin:8px 0 0">Grunden kan kun din DS se.</p>` : ''}
     ${whoList(r)}</div>`;
@@ -3311,7 +3321,9 @@ function selBox(r, inner){
   const sel = hasSel(r) ? r.selected : [];
   return `<div class="${inner?'':'card'}" style="${inner?'margin-top:12px':''}"><div class="row"><b class="grow">✈ Udtagne ryttere (${sel.length})</b></div>
     <p class="hint" style="margin-top:4px">Tryk for at sætte en rytter på eller tage en af. Kun udtagne ser løbet og kan melde til.</p>
-    <div class="chips" style="margin-top:8px">${S.riders.map(x=>`<button class="chip ${sel.includes(x.id)?'on':''}" data-act="sel" data-id="${r.id}" data-r="${x.id}">#${esc(x.bib)} ${esc(x.name)}</button>`).join('') || '<span class="small muted">Ingen ryttere på holdet endnu.</span>'}</div></div>`;
+    <div class="chips" style="margin-top:8px">${S.riders.map(x=>{ const n=resOf(r,x.id); return `<button class="chip ${sel.includes(x.id)?'on':''}" data-act="sel" data-id="${r.id}" data-r="${x.id}">#${esc(x.bib)} ${esc(x.name)}${n?` <small style="opacity:.85">· R${n}</small>`:''}</button>` }).join('') || '<span class="small muted">Ingen ryttere på holdet endnu.</span>'}</div>
+    ${sel.length ? `<div class="resbox"><b class="small">🔁 Reserver</b> <span class="small muted">– udtaget, men på reserveplads. De ser løbet og kan forberede sig.</span>
+      <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">${[1,2].map(n=>`<label class="grow" style="min-width:140px"><span class="small muted">${resLbl(n)}</span><select data-res="${n}" data-id="${r.id}" style="width:100%"><option value="">${_('Ingen','None')}</option>${S.riders.filter(x=>sel.includes(x.id)).map(x=>`<option value="${x.id}" ${resOf(r,x.id)===n?'selected':''}>#${esc(x.bib)} ${esc(x.name)}</option>`).join('')}</select></label>`).join('')}</div></div>` : ''}</div>`;
 }
 function dsRiders(r){
   const past = isPast(r), b = brief(r.id), p = parts(r);
@@ -3319,13 +3331,13 @@ function dsRiders(r){
   const missingYes = p.yes.filter(x=>!done(x));
   const needRemind = (!past && p.unk.length) || missingYes.length;
   const card = x => { const e=entry(r.id,x.id); const t=(b.roles||[]).find(y=>y.riderId===x.id); const c=checkDone(r,e), tot=checkList(r).length;
-    return `<div class="card"><div class="row"><div class="bib">${esc(x.bib)}</div><div class="grow"><b>${esc(x.name)}</b><div class="small muted">${esc(x.type||'')}${t?` · 🎯 ${esc(t.task)}`:''}</div></div>${past&&e.placement?`<span class="tag dark">#${esc(e.placement)}</span>`:''}${!past?`<span class="tag ${c===tot?'green':''}">✅ ${c}/${tot}</span>`:''}</div>
+    return `<div class="card"><div class="row"><div class="bib">${esc(x.bib)}</div><div class="grow"><b>${esc(x.name)}</b><div class="small muted">${esc(x.type||'')}${t?` · 🎯 ${esc(t.task)}`:''}</div>${resTag(r,x.id)?`<div style="margin-top:4px">${resTag(r,x.id)}</div>`:''}</div>${past&&e.placement?`<span class="tag dark">#${esc(e.placement)}</span>`:''}${!past?`<span class="tag ${c===tot?'green':''}">✅ ${c}/${tot}</span>`:''}</div>
       ${!past && kindOf(r)==='dk' ? `<div class="small" style="margin-top:8px">${(e.checklist||[]).includes('tilmeldt') ? '<span style="color:var(--green);font-weight:700">✓ Tilmeldt via løbet</span>' : '<span style="color:#9a7400;font-weight:600">⚠ Ikke markeret som tilmeldt via løbet</span>'}</div>` : ''}
       <div class="small" style="margin-top:10px"><b>Fokus:</b> ${e.focus?esc(e.focus):'<span class="empty">Ikke sat</span>'}</div>
       ${past?`${e.refl1?`<div class="small" style="margin-top:8px"><b>Lykkedes bedst:</b> ${esc(e.refl1)}</div>`:''}${e.refl2?`<div class="small" style="margin-top:6px"><b>Anderledes næste gang:</b> ${esc(e.refl2)}</div>`:''}${e.refl3?`<div class="small" style="margin-top:6px"><b>Læring:</b> ${esc(e.refl3)}</div>`:''}
       ${e.scoreOwn?`<div class="row small" style="margin-top:8px;gap:6px"><span class="tag">Egen ${e.scoreOwn}</span><span class="tag">Hold ${e.scoreTeam||'–'}</span><span class="tag">Samarb. ${e.scoreCoop||'–'}</span></div>`:''}${!(e.refl1||e.refl3)?'<div class="small empty" style="margin-top:6px">Ingen refleksion endnu</div>':''}`:''}
     </div>` };
-  const mini = (x, extra, btns) => `<div class="rrow"><div class="bib">${esc(x.bib)}</div><div class="grow" style="min-width:0"><b>${esc(x.name)}</b><span class="rsub">${extra}</span></div>${btns||''}</div>`;
+  const mini = (x, extra, btns) => `<div class="rrow"><div class="bib">${esc(x.bib)}</div><div class="grow" style="min-width:0"><b>${esc(x.name)}</b>${resOf(r,x.id)?` <span class="small" style="color:#9a7400;font-weight:700">· ${resLbl(resOf(r,x.id))}</span>`:''}<span class="rsub">${extra}</span></div>${btns||''}</div>`;
   return `${isPast(r)?'':selBox(r)}<div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><div class="grow"><b>🚴 ${p.yes.length} kører</b><span class="small muted"> · ${p.no.length} melder fra · ${p.unk.length} mangler svar</span></div>${needRemind?`<button class="btn sm" data-act="remind" data-id="${r.id}">📋 Kopiér påmindelse</button>`:'<span class="tag green">Alle klar ✓</span>'}</div>
     <div class="small muted" style="margin-top:8px">${p.yes.length-missingYes.length} af ${p.yes.length} der kører har ${past?'reflekteret':'sat fokus'}</div>
     <div class="progress" style="margin-top:6px"><i style="width:${p.yes.length?(p.yes.length-missingYes.length)/p.yes.length*100:0}%"></i></div></div>
@@ -3719,7 +3731,7 @@ function demoOps(){
   const off = riders.find(x=>!yesM.includes(x.id)); if(off){ attOps['meldgaard-2027'][off.id] = false; ops.push({path:`${tp}/entries/meldgaard-2027__${off.id}`,data:{raceId:'meldgaard-2027',riderId:off.id,notGoingReason:'Skadet'}}) }
   attOps['ordrup-2027'] = {[slot(1).id]:true, [slot(2).id]:true};
   attOps['udland-2027'] = Object.fromEntries([slot(0),slot(1),slot(2),slot(4)].map(x=>[x.id,true]));
-  ops.push({path:`${tp}/races/udland-2027`, data:{selected:[slot(0),slot(1),slot(2),slot(4)].map(x=>x.id)}});
+  ops.push({path:`${tp}/races/udland-2027`, data:{selected:[slot(0),slot(1),slot(2),slot(4)].map(x=>x.id), res1:slot(4).id}});
   Object.entries(attOps).forEach(([raceId,m])=>ops.push({path:`${tp}/attendance/${raceId}`, data:m}));
   // Dagens rytter (ros mellem ryttere) på et par kørte løb
   remap([['odder-2026',[[1,0,'Kørte hele finalen for holdet og satte Mads op til angrebet – stærkt!'],[2,0,'Var der hver gang, det gjaldt – og holdt os samlet på stigningen.'],[3,4,'Hentede dunke til os alle i varmen uden at brokke sig én gang.'],['ds',4,'Det usynlige arbejde i første halvdel gjorde, at vi kunne køre offensivt til sidst.']]],
@@ -3741,7 +3753,7 @@ function demoOps(){
   lh.forEach(x=>{ const {id, ...d} = x; ops.push({path:`${tp2}/riders/${id}`, data:d, replace:true}) });
   twins.forEach((t,i)=>ops.push({path:`${tp}/riders/${t.id}`, data:{demoOther:{teamId:DEMO_TEAM2, riderId:`lh-${i+1}`, teamName:DEMO_NAME2}}}));
   ops.push({path:`${tp2}/races/lh-nations-2027`, data:{name:'Nations Cup juniorer (eksempel)', date:'2027-05-20', endDate:'2027-05-23', location:'Udlandet', profile:['Etapeløb'], distance:'', kind:'udtagelse', selected:['lh-1','lh-3','lh-4'], info:'Eksempel på landsholdets udtagelsesløb. Kun de udtagne ser løbet.'}});
-  ops.push({path:`${tp2}/races/lh-em-2027`, data:{name:'EM juniorer (eksempel)', date:'2027-08-05', location:'Udlandet', profile:['Bakket'], distance:'128', kind:'udtagelse', selected:['lh-2','lh-3','lh-5'], info:'Eksempel: DS kan tage en rytter af og sætte en anden på under Rytterne.'}});
+  ops.push({path:`${tp2}/races/lh-em-2027`, data:{name:'EM juniorer (eksempel)', date:'2027-08-05', location:'Udlandet', profile:['Bakket'], distance:'128', kind:'udtagelse', selected:['lh-2','lh-3','lh-5','lh-1'], res1:'lh-5', res2:'lh-1', info:'Eksempel: DS kan tage en rytter af og sætte en anden på under Rytterne.'}});
   ops.push({path:`${tp2}/briefs/lh-nations-2027`, data:{goal:'Top 10 i klassementet med vores bedste klatrer.'}});
   ops.push({path:`${tp2}/attendance/lh-nations-2027`, data:{'lh-1':true, 'lh-3':true}});
   ops.push({path:`${tp}/suggestions/demo-s2`, data:{raceId:'meldgaard-2027', riderId:sB.id, type:'Smal vej', km:'71', text:'800 m grusvej – kom forrest inden svinget', status:'open', ts:Date.now()-3600e3, ['like_'+sA.id]:true}});
@@ -3871,6 +3883,9 @@ window.addEventListener('hashchange', ()=>render(true));
 /* ===================== Events ===================== */
 document.addEventListener('change', async e=>{
   const el = e.target;
+  if(el.dataset?.res){ const id=el.dataset.id, n=+el.dataset.res, o=n===1?2:1, v=el.value||null; const r0=race(id); const upd={['res'+n]:v};
+    if(v && r0?.['res'+o]===v) upd['res'+o]=null; await saveNow('races', id, upd);
+    if(v) toast(`${rider(v)?.name.split(' ')[0]||''} ${_('er','is')} ${resLbl(n)}`); render(false); return }
   if(el.dataset?.f==='laps' && el.dataset.doc){ const id = el.dataset.doc.split('|')[1]; await flushAll(); const raw = S.routesRaw?.[id]; const n = Math.max(1, Math.min(20, parseInt(el.value)||1));
     await saveNow('races', id, raw ? {laps:n, distance:String(+(raw.dist*n).toFixed(1)), gain:Math.round((raw.gain||0)*n)||null} : {laps:n}); render(false); return }
   if(el.dataset?.stem!==undefined && el.dataset.k==='km'){ const id=el.dataset.doc.split('|')[1]; await flushAll(); const cur=docObj('briefs',id).stem||[]; const it=cur[+el.dataset.stem]; const a2=stemSort(cur); if(a2.every((x,i)=>x===cur[i])) return; await saveNow('briefs',id,{stem:a2}); await render(false); const j=a2.indexOf(it); setTimeout(()=>document.querySelector(`[data-stem="${j}"][data-k="text"]`)?.focus(),20); return }
@@ -4063,7 +4078,7 @@ document.addEventListener('click', async e=>{
     case 'stemprint': { const r0=race(id); saveNow('briefs',id,{stem:stemSort(docObj('briefs',id).stem||[])}); if(isMobile()) await stemPdfShare(r0); else stemPrint(r0); if(!ctx.demo) logAct('Printede frempind-strimler', {target:r0?.name}); break }
     case 'kind': { const r0=S.races.find(x=>x.id===id); await saveNow('races',id, v==='udtagelse' && !Array.isArray(r0?.selected) ? {kind:v, selected:S.riders.filter(x=>att(id,x.id)==='yes').map(x=>x.id)} : {kind:v}); render(false); break }
     case 'sel': { const r0=S.races.find(x=>x.id===id); const cur=hasSel(r0)?r0.selected:[]; const x=b.dataset.r; const on=!cur.includes(x);
-      const next = on ? [...cur,x] : cur.filter(y=>y!==x); await saveNow('races',id,{selected:next});
+      const next = on ? [...cur,x] : cur.filter(y=>y!==x); const upd={selected:next}; if(!on){ if(r0.res1===x) upd.res1=null; if(r0.res2===x) upd.res2=null } await saveNow('races',id,upd);
       toast(`${rider(x)?.name.split(' ')[0]||''} ${on?'er udtaget':'er taget af løbet'}`); render(false); break }
     case 'theme': { const c={primary:b.dataset.p, accent:b.dataset.a}; S.team.colors=c; applyTheme(c); await saveNow('team','',{colors:c}); render(false); break }
     case 'suggest': await suggestModal(id, ''); break;

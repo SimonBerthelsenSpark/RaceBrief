@@ -100,7 +100,7 @@ Hver nøgle i `docs` er dokumentets fulde Firestore-sti, så filen kan importere
 
 ## Udtagelsesløb og ryttere på flere hold
 
-- **Udtagelsesløb** har en liste over udtagne ryttere (`selected` på løbet). DS vælger dem under fanen *Rytterne*. Kun udtagne ser løbet og kan melde til, og en rytter kan tages af og en anden sættes på. Ældre udtagelsesløb uden liste er åbne for alle som før.
+- **Udtagelsesløb** har en liste over udtagne ryttere (`selected` på løbet). DS vælger dem under fanen *Rytterne*. Kun udtagne ser løbet og kan melde til, og en rytter kan tages af og en anden sættes på. Ældre udtagelsesløb uden liste er åbne for alle som før. DS kan markere én udtaget rytter som 1. reserve og én som 2. reserve (`res1`/`res2` på løbet). Reserver ser løbet og en gul boks, der fortæller, at de er reserve.
 - **Ryttere på flere hold** (fx klub + landshold) åbner hvert holds personlige link på samme telefon og skifter med *⇄ Skift hold*.
 
 ## DCU-løbskalender
